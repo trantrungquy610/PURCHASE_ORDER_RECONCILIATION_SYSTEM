@@ -2,6 +2,14 @@
 
 Đề tài 02 · SPOX chạy cục bộ với React, FastAPI và PostgreSQL 17. Nhập Excel hoặc quét PDF bằng RapidOCR, kiểm tra dữ liệu, đối chiếu theo PO và Line, xem gợi ý mã, xác nhận hệ số UOM và chạy lại theo phiên bản.
 
+## Bắt đầu bàn giao
+
+Đọc [checklist đề 02 và ca kiểm thử](docs/Nghiem%20thu.md) để phân biệt chức năng đã có và phần hỗ trợ giới hạn.
+
+[Kiến trúc và ERD](docs/Kien%20truc.md) · [API và lỗi](docs/API.md) · [Mapping cột](docs/Excel%20v1.md) · [Thuật toán và UOM](docs/Excel%20v2.md) · [OCR và nhãn](docs/PDF%20OCR.md)
+
+Chọn demo trực tiếp trên máy cục bộ. Mã nguồn không chứa chứng từ hay cơ sở dữ liệu đã nhập. Máy mới sẽ có Dashboard trống. Xin bộ nguồn qua kênh được ban tổ chức cho phép, giữ nguyên bản gốc và dùng hộp chọn tệp trên web. Thư mục `assignment/original/` chỉ cần cho các lệnh sử dụng đường dẫn mẫu. Không cần cài Node, Graphify hay Obsidian để chạy bản Docker.
+
 ## Chạy demo trên Windows
 
 Bật Docker Desktop ở chế độ Linux containers. Tại thư mục gốc, dùng PowerShell với Python 3.12.
@@ -16,6 +24,8 @@ docker compose up -d --build --wait web
 ```
 
 Mở [SPOX](http://127.0.0.1:8135). Khi khởi tạo volume trống, PostgreSQL tự chạy [migration 001](migrations/001_excel.sql), [002](migrations/002_jobs.sql), [003](migrations/003_pdf.sql) và [004](migrations/004_labels.sql). Lệnh psql ở trên bổ sung schema cho volume cũ và chạy lại được. Giữ nguyên mật khẩu trong `.env` cho các lần sau. Không chia sẻ file này. Dùng `docker compose stop` để dừng mà vẫn giữ dữ liệu. Không xóa volume nếu cần lịch sử.
+
+**Kiểm tra khởi động.** Chạy `docker compose ps` và kiểm tra db, web đều healthy. Mở [schema trực tiếp](http://127.0.0.1:8135/openapi.json). Nếu không kết nối được, kiểm tra Docker Desktop, cổng 8135 và `docker compose logs --tail 30 web` tại máy. Nếu DB cũ thiếu bảng, chạy lại các bước 002–004 ở trên. Không chạy lại 001 trên DB đã có bảng. Lần build đầu cần mạng để tải image và thư viện. OCR chạy trong container, không cần API trả phí.
 
 Đăng nhập bằng `admin` và giá trị `APP_PASSWORD` trong `.env` do script tạo. Chạy lại script trên máy đã có database để bổ sung mật khẩu mà vẫn giữ mật khẩu PostgreSQL. CLI nhập liệu cũng yêu cầu mật khẩu này. Cookie HttpOnly có thời hạn 8 giờ. Đăng xuất hoặc khởi động lại web sẽ kết thúc phiên. Chỉ dùng một tiến trình web trên loopback. Không chia sẻ .env hoặc đưa bản demo lên mạng.
 
@@ -56,7 +66,7 @@ python -m venv .venv-profile
 .\.venv-profile\Scripts\python.exe tools/profile_inputs.py
 ```
 
-## Bắt đầu trên Windows
+## Công cụ đọc mã và ghi chú tùy chọn
 
 Mở PowerShell tại thư mục chứa README. Máy hiện tại đã cài Graphify trong `.venv-graphify`. Chạy lần lượt để kiểm thử, cập nhật đồ thị và tra cứu hàm.
 

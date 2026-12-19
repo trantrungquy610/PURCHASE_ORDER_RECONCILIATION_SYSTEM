@@ -2,6 +2,8 @@
 
 Mục tiêu demo là mở một Job, chỉ ra từng dòng PO chênh lệch ở đâu, truy về chứng từ gốc và xác nhận sau khi sửa.
 
+**Bàn giao** · [[Nghiem thu|Đối chiếu đề 02 và kiểm thử]] · [[API|Hợp đồng API và lỗi]]
+
 - [[Quan ly bo|Đăng nhập, Dashboard và quản lý bộ]]
 - [[PDF OCR|Phân loại, trích xuất và kiểm tra PDF]]
 - [[Kien truc|Kiến trúc, màn hình và dữ liệu]]

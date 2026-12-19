@@ -9,13 +9,18 @@ React + TypeScript biên dịch bằng Vite, FastAPI phục vụ giao diện và
 ```mermaid
 flowchart LR
   UI[React] -->|3 hoặc 4 XLSX| API[FastAPI]
-  UI -->|2 PDF| OCR[RapidOCR]
+  UI -->|2 PDF| API
+  API --> OCR[OpenCV và RapidOCR]
   OCR --> Draft[Bản nháp và ảnh trang]
-  Draft -->|Kiểm tra và xác nhận cùng D365 và ECUS| I
+  Draft -->|Kiểm tra cùng D365 và ECUS| I
+  Draft -->|Lưu ảnh và dữ liệu| DB
+  DB -->|Ảnh và nhãn độc lập| M[Exact Match và CER]
+  M --> UI
   API --> X[Đọc nhãn và công thức]
   X --> I[Chỉ mục D365 và ECUS]
   I --> R[Đối chiếu từng dòng]
-  R --> T[Ghi nguyên tử]
+  R -->|Xem trước PDF| UI
+  R -->|Nhập Excel hoặc xác nhận PDF| T[Ghi nguyên tử]
   T --> DB[(PostgreSQL)]
   UI -->|Xác nhận hoặc mở lại| API
   API -->|Đọc phiên bản và ghi review| DB
@@ -31,6 +36,7 @@ erDiagram
     jobs ||--o{ extractions : drafts
     extractions ||--|{ extraction_pages : previews
     extractions ||--o{ extraction_edits : corrections
+    extractions ||--o{ item_labels : transcriptions
     extractions o|--o| runs : confirmed
     runs ||--|{ document_lines : contains
     runs ||--|{ d365_lines : snapshots
@@ -43,6 +49,38 @@ erDiagram
         text label
         text vendor
         text_array declared_pos
+    }
+    extractions {
+        bigint id PK
+        bigint job_id FK
+        bigint run_id FK,UK
+        jsonb original
+        jsonb working
+        int revision
+        text actor
+        text confirmed_by
+        timestamptz confirmed_at
+    }
+    extraction_pages {
+        bigint extraction_id PK,FK
+        int page_no PK
+        bytea preview
+    }
+    extraction_edits {
+        bigint extraction_id PK,FK
+        int revision PK
+        text actor
+        text note
+        jsonb changes
+    }
+    item_labels {
+        bigint extraction_id PK,FK
+        int page_no PK
+        int row_no PK
+        int version PK
+        text item
+        text actor
+        timestamptz created_at
     }
     runs {
         bigint id PK
@@ -101,10 +139,12 @@ erDiagram
     }
 ```
 
-[Sơ đồ SQL đầy đủ](../migrations/001_excel.sql) là nguồn chuẩn cho ràng buộc và kiểu dữ liệu.
+Nguồn chuẩn là [001 · phiên bản và kết quả](../migrations/001_excel.sql), [002 · Job và view](../migrations/002_jobs.sql), [003 · trích xuất](../migrations/003_pdf.sql) và [004 · lịch sử nhãn](../migrations/004_labels.sql). ERD lược bớt một số trường thời gian. View job_summary tính theo run có id lớn nhất từng Job. Bộ chưa có run là DRAFT. Bộ còn dòng khác MATCH chưa xác nhận là REVIEW. DONE nghĩa là không còn ngoại lệ chờ xác nhận, vẫn có thể có sai lệch.
 
 - **Job và phiên bản.** API kiểm tra trùng mã không phân biệt hoa thường khi tạo hoặc sửa. ID xác định bộ. Mỗi run chụp lại cả ba nguồn, kèm vị trí cột và mã băm file. Đổi D365 tạo run mới. Cách này tốn thêm dung lượng để giữ kết quả cũ có thể truy vết.
 - **Khóa và xung đột.** D365 duy nhất theo run + PO + Line. Khi khác trường, giữ tất cả nguồn và loại khỏi tự chọn. ECUS giữ dòng theo sheet + hàng vì Part Number có thể trùng. Các chỉ mục PO + Item và Part Number phục vụ tra cứu theo phiên bản.
 - **Chứng cứ.** Mỗi kết quả tham chiếu một dòng Invoice bằng khóa ghép kiểm tra loại. Một Line D365 được chọn tối đa một lần trong run. Ứng viên PL, ECUS và D365 được sao chụp trong evidence để mở nhanh chi tiết, không có khóa ngoại riêng cho từng ứng viên JSON.
-- **Giao dịch.** Đọc và so sánh trước khi mở transaction. Ghi phiên bản, nguồn bằng COPY và kết quả trong một transaction. Lỗi sẽ rollback toàn bộ lần nhập. Review là sự kiện nối thêm trong transaction riêng, sự kiện có ID lớn nhất quyết định trạng thái xác nhận. API không thay đổi kết quả đã lưu.
+- **Giao dịch.** Excel được đọc và so sánh trước khi ghi. PDF khóa bản nháp và kiểm tra revision trước khi đọc hai workbook. Preview chỉ trả kết quả. Confirm ghi run, nguồn, kết quả và liên kết bản nháp trong cùng giao dịch. Lỗi sẽ rollback lần nhập. Review là sự kiện nối thêm, sự kiện có ID lớn nhất quyết định trạng thái xác nhận.
+- **Chạy lại.** Khóa Job, kiểm tra run mới nhất, phục dựng dữ liệu từ snapshot và áp dụng chỉnh sửa. Run con giữ manifest.extraction_id nếu có, cùng manifest.revision.parent. Khóa ngoại extractions.run_id chỉ trỏ đến lần xác nhận ban đầu. Xem [hợp đồng API](API.md).
+- **Đánh giá.** Nhãn của từng ô có version riêng. Bản mới nhất có item null rút nhãn khỏi mẫu chấm. Các lần chạy cùng bản OCR hiển thị thước đo theo nhãn hiện tại. Chỉ so bản đọc gốc và nháp khởi tạo, độc lập với dữ liệu sửa sau đó.
 - **Giới hạn.** Xử lý đồng bộ trong RAM cho mẫu Excel hiện tại. Chưa có hàng đợi hay chia sẻ bản danh mục giữa các run. Khi mở rộng cần kiểm soát truy cập và thời hạn lưu dữ liệu trước khi dùng chung.

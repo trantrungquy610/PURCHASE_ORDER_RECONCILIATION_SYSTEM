@@ -5,7 +5,7 @@
 ## Demo trên máy hiện tại
 
 1. Mở [SPOX](http://127.0.0.1:8135). Dùng tài khoản admin và mật khẩu APP_PASSWORD trong file .env tại gốc repo. Không đưa mật khẩu vào video hoặc ghi chú.
-2. Từ **Tổng quan**, xem các chỉ số và thanh phân bố trạng thái. Bấm **Xem danh sách** trong thẻ cần review để lọc. Chọn mã bộ để mở thông tin, hoặc bấm **Đối chiếu** để đi thẳng đến lần chạy mới nhất.
+2. Từ **Tổng quan**, xem các chỉ số và thanh phân bố trạng thái. Bấm **Xem bộ cần kiểm tra** để lọc ngoại lệ. Chọn mã bộ để mở thông tin, hoặc bấm **Đối chiếu** để đi thẳng đến lần chạy mới nhất.
 3. Trong **Bộ chứng từ**, tìm theo mã bộ, nhà cung cấp, PO khai báo hoặc PO đọc từ Invoice. Mã bộ mới phải duy nhất khi so không phân biệt chữ hoa và chữ thường.
 4. Chọn **Tạo bộ chứng từ**, nhập mã, tên nhà cung cấp và các PO nếu biết. Tách nhiều PO bằng dấu phẩy. Có thể lưu bộ trước khi có file. **Sửa thông tin** chỉ thay đổi dữ liệu quản lý bộ. PO khai báo khác PO trên Invoice sẽ có cảnh báo.
 5. Ở trang chi tiết, chọn **Mở OCR và kiểm tra** cho [[PDF OCR]]. Job chỉ có bản nháp vẫn ở trạng thái chưa đối chiếu. Với Excel, tải workbook Invoice + PL hoặc đánh dấu hai file riêng. Chọn thêm D365 và ECUS rồi bấm **Nhập và đối chiếu**. Hai file riêng dùng số sheet liên tục trong cùng lần chạy, trường file_sheet của PL giữ số sheet gốc.
