@@ -1,6 +1,6 @@
 # SPOX · Đối chiếu Purchase Order
 
-Đề tài 02 · Bản Excel v1 chạy cục bộ với React, FastAPI và PostgreSQL 17. Nhập ba workbook, đối chiếu theo PO và Line, xem chứng cứ và lưu lịch sử review. Chưa có đăng nhập, dashboard, chỉnh sửa trường trích xuất hoặc OCR trong web. RapidOCR hiện chỉ chạy trong khảo sát.
+Đề tài 02 · Excel v2 chạy cục bộ với React, FastAPI và PostgreSQL 17. Nhập ba workbook, đối chiếu theo PO và Line, xem gợi ý mã, xác nhận hệ số UOM, hiệu chỉnh Invoice và PL rồi chạy lại theo phiên bản. Chưa có đăng nhập, dashboard hoặc OCR trong web. RapidOCR hiện chỉ chạy trong khảo sát.
 
 ## Chạy demo trên Windows
 
@@ -15,7 +15,7 @@ Mở [SPOX](http://127.0.0.1:8135). Khi khởi tạo volume trống, PostgreSQL 
 
 1. Nếu đã có lần chạy, chọn lần đó ở đầu trang. Để nhập mới, chọn **Nhập Excel**, nhập mã bộ rồi chọn workbook Invoice + PL, D365 và ECUS. Không chọn bảng phụ hoặc tờ khai.
 2. Chọn **Nhập và đối chiếu** một lần rồi đợi. Lọc **Không tìm thấy** và mở dòng để xem khóa nào thiếu. So sánh với một dòng **Cần xem**. Mở phần nguồn để kiểm tra công thức và các ứng viên.
-3. Nhập tên và lý do để xác nhận hoặc mở lại. Khi đổi dữ liệu, chọn thêm phiên bản và giữ nguyên mã bộ. Trình duyệt chỉ truy cập qua loopback. Không đưa bản demo chưa có đăng nhập lên mạng dùng chung.
+3. Mở phiên bản mới nhất, chọn dòng rồi vào **Điều chỉnh và chạy lại**. Xem [hướng dẫn Excel v2](docs/Excel%20v2.md). Dùng phiên bản nhập mới nếu thay workbook. Ghi nhận review tách biệt với điều chỉnh dữ liệu. Trình duyệt chỉ truy cập qua loopback. Không đưa bản demo chưa có đăng nhập lên mạng dùng chung.
 
 [Kiến trúc và ERD](docs/Kien%20truc.md) · [Mapping, thuật toán và API](docs/Excel%20v1.md) · [OpenAPI](docs/openapi.json)
 

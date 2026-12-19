@@ -1,0 +1,101 @@
+# Kiến trúc SPOX · Excel v2
+
+[[00 - Bat dau|Trang chính]] · [[Excel v1|Mô hình dữ liệu, mapping và API]] · [[Doi chieu|Yêu cầu nghiệp vụ]]
+
+## Phạm vi đang chạy
+
+React + TypeScript biên dịch bằng Vite, FastAPI phục vụ giao diện và API cùng origin. PostgreSQL 17 chỉ nằm trong mạng Docker Compose. Cổng web gắn với 127.0.0.1. [[Excel v2]] bổ sung chỉnh sửa sau trích xuất và quy đổi theo phiên bản trên schema 001. Ứng dụng dành cho demo nội bộ một người dùng. Chưa có xác thực, phân quyền, dashboard hay nhập PDF trong web.
+
+```mermaid
+flowchart LR
+  UI[React] -->|3 XLSX| API[FastAPI]
+  API --> X[Đọc nhãn và công thức]
+  X --> I[Chỉ mục D365 và ECUS]
+  I --> R[Đối chiếu từng dòng]
+  R --> T[Ghi nguyên tử]
+  T --> DB[(PostgreSQL)]
+  UI -->|Xác nhận hoặc mở lại| API
+  API -->|Đọc phiên bản và ghi review| DB
+```
+
+Trong `src/backend`, extraction/excel.py đảm nhiệm cấu trúc nguồn, mapping/indexes.py xử lý xung đột và chỉ mục, reconciliation/engine.py tính trạng thái thuần, api/main.py điều phối và ghi dữ liệu. selection.py là ví dụ chọn dòng ban đầu, không phải bộ xử lý chính. Giao diện nằm trong `src/frontend`.
+
+## ERD của migration 001
+
+```mermaid
+erDiagram
+    jobs ||--o{ runs : versions
+    runs ||--|{ document_lines : contains
+    runs ||--|{ d365_lines : snapshots
+    runs ||--|{ ecus_items : snapshots
+    document_lines ||--o| results : invoice
+    d365_lines o|--o| results : selected
+    results ||--o{ reviews : history
+    jobs {
+        bigint id PK
+        text label
+    }
+    runs {
+        bigint id PK
+        bigint job_id FK
+        text rules_version
+        jsonb manifest
+        jsonb warnings
+    }
+    document_lines {
+        bigint run_id PK,FK
+        int sheet_no PK
+        int row_no PK
+        text kind
+        text po
+        text item
+        numeric qty
+        text unit
+        numeric unit_price
+        numeric amount
+        jsonb source
+    }
+    d365_lines {
+        bigint run_id PK,FK
+        text po PK
+        text line_no PK
+        text item
+        jsonb sources
+        text_array conflicts
+    }
+    ecus_items {
+        bigint run_id PK,FK
+        int sheet_no PK
+        int row_no PK
+        text part
+        jsonb source
+    }
+    results {
+        bigint run_id PK,FK
+        int sheet_no PK,FK
+        int row_no PK,FK
+        text selected_po FK
+        text selected_line FK
+        outcome status
+        jsonb checks
+        jsonb evidence
+    }
+    reviews {
+        bigint id PK
+        bigint run_id FK
+        int sheet_no FK
+        int row_no FK
+        text actor
+        text decision
+        text note
+        timestamptz created_at
+    }
+```
+
+[Sơ đồ SQL đầy đủ](../migrations/001_excel.sql) là nguồn chuẩn cho ràng buộc và kiểu dữ liệu.
+
+- **Job và phiên bản.** Mã hiển thị có thể trùng. ID xác định bộ. Mỗi run chụp lại cả ba nguồn, kèm vị trí cột và mã băm file. Đổi D365 tạo run mới. Cách này tốn thêm dung lượng để giữ kết quả cũ có thể truy vết.
+- **Khóa và xung đột.** D365 duy nhất theo run + PO + Line. Khi khác trường, giữ tất cả nguồn và loại khỏi tự chọn. ECUS giữ dòng theo sheet + hàng vì Part Number có thể trùng. Các chỉ mục PO + Item và Part Number phục vụ tra cứu theo phiên bản.
+- **Chứng cứ.** Mỗi kết quả tham chiếu một dòng Invoice bằng khóa ghép kiểm tra loại. Một Line D365 được chọn tối đa một lần trong run. Ứng viên PL, ECUS và D365 được sao chụp trong evidence để mở nhanh chi tiết, không có khóa ngoại riêng cho từng ứng viên JSON.
+- **Giao dịch.** Đọc và so sánh trước khi mở transaction. Ghi phiên bản, nguồn bằng COPY và kết quả trong một transaction. Lỗi sẽ rollback toàn bộ lần nhập. Review là sự kiện nối thêm trong transaction riêng, sự kiện có ID lớn nhất quyết định trạng thái xác nhận. API không thay đổi kết quả đã lưu.
+- **Giới hạn.** Xử lý đồng bộ trong RAM cho mẫu Excel hiện tại. Chưa có hàng đợi hay chia sẻ bản danh mục giữa các run. Khi mở rộng cần kiểm soát truy cập và thời hạn lưu dữ liệu trước khi dùng chung.
