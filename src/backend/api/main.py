@@ -7,7 +7,15 @@ from xml.etree.ElementTree import ParseError
 from zipfile import BadZipFile
 
 import psycopg
-from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    Form,
+    HTTPException,
+    Request,
+    UploadFile,
+)
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
@@ -17,9 +25,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..extraction.excel import extract, numeric
 from ..reconciliation.adjustments import apply_factor, edit_rows
 from ..reconciliation.engine import reconcile
+from .auth import auth, require_user
 
 app = FastAPI(title="SPOX Excel", version="2.0", docs_url=None, redoc_url=None)
 logger = logging.getLogger(__name__)
+app.include_router(auth)
+protected = APIRouter(dependencies=[Depends(require_user)])
 
 
 @app.middleware("http")
@@ -111,7 +122,7 @@ def save(db, job, manifest, tables, candidates, results, warnings):
     return run
 
 
-@app.post("/api/runs", status_code=201)
+@protected.post("/api/runs", status_code=201)
 def create_run(
     documents: UploadFile,
     d365: UploadFile,
@@ -161,14 +172,14 @@ def create_run(
     return {"id": run, "job_id": job_id, "count": len(results)}
 
 
-@app.get("/api/runs")
+@protected.get("/api/runs")
 def list_runs():
     with connect() as db:
         return db.execute("""SELECT r.id,j.label,r.job_id,r.created_at FROM runs r
                            JOIN jobs j ON j.id=r.job_id ORDER BY r.id DESC""").fetchall()
 
 
-@app.get("/api/runs/{run}")
+@protected.get("/api/runs/{run}")
 def detail(run: int):
     with connect() as db:
         meta = db.execute("SELECT * FROM runs WHERE id=%s", (run,)).fetchone()
@@ -206,7 +217,6 @@ def detail(run: int):
 
 class Audit(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-    actor: str = Field(min_length=1, max_length=80)
     note: str = Field(min_length=1, max_length=500)
 
 
@@ -238,8 +248,8 @@ class Rerun(Audit):
     conversion: Conversion | None = None
 
 
-@app.post("/api/runs/{run}/rerun", status_code=201)
-def rerun(run: int, body: Rerun):
+@protected.post("/api/runs/{run}/rerun", status_code=201)
+def rerun(run: int, body: Rerun, request: Request):
     with connect() as db:
         base = db.execute(
             "SELECT job_id,manifest FROM runs WHERE id=%s", (run,)
@@ -285,7 +295,7 @@ def rerun(run: int, body: Rerun):
         manifest = base["manifest"]
         manifest["revision"] = {
             "parent": run,
-            "actor": body.actor,
+            "actor": request.state.actor,
             "note": body.note,
             "changes": changes,
         }
@@ -298,18 +308,19 @@ def rerun(run: int, body: Rerun):
         }
 
 
-@app.post("/api/runs/{run}/rows/{sheet}/{row}/reviews", status_code=201)
-def review(run: int, sheet: int, row: int, body: Review):
+@protected.post("/api/runs/{run}/rows/{sheet}/{row}/reviews", status_code=201)
+def review(run: int, sheet: int, row: int, body: Review, request: Request):
     with connect() as db:
         try:
             return db.execute(
                 """INSERT INTO reviews(run_id,sheet_no,row_no,actor,note,decision)
                               VALUES (%s,%s,%s,%s,%s,%s) RETURNING id""",
-                (run, sheet, row, body.actor, body.note, body.decision),
+                (run, sheet, row, request.state.actor, body.note, body.decision),
             ).fetchone()
         except psycopg.errors.ForeignKeyViolation:
             raise HTTPException(404, "Không có dòng này.") from None
 
 
+app.include_router(protected)
 if Path("dist").exists():
     app.mount("/", StaticFiles(directory="dist", html=True), name="web")

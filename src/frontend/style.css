@@ -1,6 +1,10 @@
 * {
   box-sizing: border-box;
 }
+.login{display:grid;place-items:center;min-height:100vh;background:linear-gradient(125deg,#102e41,#105753);padding:20px}
+.login form{width:min(100%,420px);padding:36px;margin:0;box-shadow:0 22px 65px #041a2640}
+.login b{display:block;letter-spacing:4px;color:#076964;margin-bottom:26px}
+.login button{width:100%}
 body {
   background: #f3f6f8;
   color: #172e40;

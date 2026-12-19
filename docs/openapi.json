@@ -5,6 +5,65 @@
     "version": "2.0"
   },
   "paths": {
+    "/api/session": {
+      "get": {
+        "summary": "Session",
+        "operationId": "session_api_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Login",
+        "operationId": "login_api_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Logout",
+        "operationId": "logout_api_session_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/api/runs": {
       "get": {
         "summary": "List Runs",
@@ -311,6 +370,26 @@
         ],
         "title": "Conversion"
       },
+      "Credentials": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "Credentials"
+      },
       "Edit": {
         "properties": {
           "kind": {
@@ -366,12 +445,6 @@
       },
       "Rerun": {
         "properties": {
-          "actor": {
-            "type": "string",
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Actor"
-          },
           "note": {
             "type": "string",
             "maxLength": 500,
@@ -400,19 +473,12 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "actor",
           "note"
         ],
         "title": "Rerun"
       },
       "Review": {
         "properties": {
-          "actor": {
-            "type": "string",
-            "maxLength": 80,
-            "minLength": 1,
-            "title": "Actor"
-          },
           "note": {
             "type": "string",
             "maxLength": 500,
@@ -431,7 +497,6 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "actor",
           "note",
           "decision"
         ],

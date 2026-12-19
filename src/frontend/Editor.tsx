@@ -87,7 +87,6 @@ export function Editor({
         values: packChanges,
       });
     save({
-      actor: form.get("actor"),
       note: form.get("note"),
       edits,
       conversion:
@@ -277,10 +276,6 @@ export function Editor({
           )}
         </>
       )}
-      <label>
-        Người chỉnh sửa
-        <input name="actor" required maxLength={80} />
-      </label>
       <label>
         Lý do và căn cứ
         <input name="note" required maxLength={500} />

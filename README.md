@@ -1,6 +1,6 @@
 # SPOX · Đối chiếu Purchase Order
 
-Đề tài 02 · Excel v2 chạy cục bộ với React, FastAPI và PostgreSQL 17. Nhập ba workbook, đối chiếu theo PO và Line, xem gợi ý mã, xác nhận hệ số UOM, hiệu chỉnh Invoice và PL rồi chạy lại theo phiên bản. Chưa có đăng nhập, dashboard hoặc OCR trong web. RapidOCR hiện chỉ chạy trong khảo sát.
+Đề tài 02 · SPOX chạy cục bộ với React, FastAPI và PostgreSQL 17. Nhập workbook, đối chiếu theo PO và Line, xem gợi ý mã, xác nhận hệ số UOM, hiệu chỉnh Invoice và PL rồi chạy lại theo phiên bản. RapidOCR hiện chỉ chạy trong khảo sát.
 
 ## Chạy demo trên Windows
 
@@ -12,6 +12,8 @@ docker compose up -d --build --wait
 ```
 
 Mở [SPOX](http://127.0.0.1:8135). Khi khởi tạo volume trống, PostgreSQL tự chạy [migration 001](migrations/001_excel.sql). Giữ nguyên mật khẩu trong `.env` cho các lần sau. Không chia sẻ file này. Dùng `docker compose stop` để dừng mà vẫn giữ dữ liệu. Không xóa volume nếu cần lịch sử.
+
+Đăng nhập bằng `admin` và giá trị `APP_PASSWORD` trong `.env` do script tạo. Chạy lại script trên máy đã có database để bổ sung mật khẩu mà vẫn giữ mật khẩu PostgreSQL. CLI nhập liệu cũng yêu cầu mật khẩu này. Cookie HttpOnly có thời hạn 8 giờ. Đăng xuất hoặc khởi động lại web sẽ kết thúc phiên. Chỉ dùng một tiến trình web trên loopback. Không chia sẻ .env hoặc đưa bản demo lên mạng.
 
 1. Nếu đã có lần chạy, chọn lần đó ở đầu trang. Để nhập mới, chọn **Nhập Excel**, nhập mã bộ rồi chọn workbook Invoice + PL, D365 và ECUS. Không chọn bảng phụ hoặc tờ khai.
 2. Chọn **Nhập và đối chiếu** một lần rồi đợi. Lọc **Không tìm thấy** và mở dòng để xem khóa nào thiếu. So sánh với một dòng **Cần xem**. Mở phần nguồn để kiểm tra công thức và các ứng viên.

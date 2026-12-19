@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from getpass import getpass
 from pathlib import Path
 
 import httpx
@@ -28,6 +29,10 @@ def main():
     with httpx.Client(
         base_url="http://127.0.0.1:8135", trust_env=False, timeout=180
     ) as client:
+        client.post(
+            "/api/session",
+            json={"username": "admin", "password": getpass("SPOX password: ")},
+        ).raise_for_status()
         response = client.post(
             "/api/runs", files=files, data={"label": args.directory.name}
         )

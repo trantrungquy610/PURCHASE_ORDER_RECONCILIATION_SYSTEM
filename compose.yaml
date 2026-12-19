@@ -21,6 +21,7 @@ services:
         condition: service_healthy
     environment:
       PGHOST: db
+      APP_PASSWORD: ${APP_PASSWORD:?Run python tools/init_env.py}
       PGDATABASE: spox
       PGUSER: spox
       PGPASSWORD: ${POSTGRES_PASSWORD}

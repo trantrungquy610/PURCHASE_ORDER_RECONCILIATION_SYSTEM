@@ -2,6 +2,7 @@ import { useEffect, useState, FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { Editor } from "./Editor";
+import { Session, request } from "./Session";
 
 type Run = { id: number; job_id: number; label: string };
 export type Source = {
@@ -97,15 +98,7 @@ const names: Record<string, string> = {
 };
 const confirmed = (r: Row) => r.history.at(-1)?.decision === "CONFIRM";
 async function api(url: string, init?: RequestInit) {
-  const response = await fetch("/api/runs" + url, init);
-  const value = await response.json();
-  if (!response.ok)
-    throw Error(
-      typeof value.detail === "string"
-        ? value.detail
-        : "Kiểm tra dữ liệu nhập.",
-    );
-  return value;
+  return request("/runs"+url, init);
 }
 function App() {
   const [runs, setRuns] = useState<Run[]>([]),
@@ -213,10 +206,6 @@ function App() {
   );
   return (
     <>
-      <header>
-        <b>SPOX</b> <span>Đối chiếu đơn mua hàng</span>
-        <small>● &nbsp; Cục bộ</small>
-      </header>
       <main>
         <div className="bar">
           <h1>Đối chiếu PO</h1>
@@ -507,10 +496,6 @@ function App() {
                 <h2>Ghi nhận review</h2>
                 <p>Xác nhận giữ nguyên kết quả do hệ thống tính.</p>
                 <label>
-                  Người kiểm tra
-                  <input required name="actor" maxLength={80} />
-                </label>
-                <label>
                   Lý do
                   <input required name="note" maxLength={500} />
                 </label>
@@ -536,4 +521,4 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(<Session><App /></Session>);
