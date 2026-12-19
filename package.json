@@ -1,0 +1,7 @@
+{
+  "name": "spox-local",
+  "private": true,
+  "scripts": {"build": "tsc --noEmit --jsx react-jsx --target es2022 --module esnext --moduleResolution bundler --strict --skipLibCheck src/frontend/main.tsx && vite build src/frontend --outDir ../../dist"},
+  "dependencies": {"react":"^19.1.0","react-dom":"^19.1.0"},
+  "devDependencies": {"typescript":"~5.9.2","@types/react":"^19","@types/react-dom":"^19","vite":"^7.1.0"}
+}

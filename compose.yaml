@@ -1,0 +1,30 @@
+name: spox-excel
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: spox
+      POSTGRES_USER: spox
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U spox -d spox"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: spox
+      PGUSER: spox
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:8135:8000"
+volumes:
+  pgdata: {}

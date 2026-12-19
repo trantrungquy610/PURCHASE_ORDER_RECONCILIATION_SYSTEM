@@ -1,0 +1,539 @@
+import { useEffect, useState, FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import "./style.css";
+import { Editor } from "./Editor";
+
+type Run = { id: number; job_id: number; label: string };
+export type Source = {
+  sheet: number;
+  row: number;
+  data: Record<string, string>;
+  formulas: Record<string, string>;
+};
+export type Row = {
+  sheet_no: number;
+  row_no: number;
+  status: string;
+  selected_line: string | null;
+  checks: Record<string, string>;
+  history: {
+    decision: string;
+    actor: string;
+    note: string;
+    created_at: string;
+  }[];
+  evidence: {
+    invoice: Source;
+    packing: Source[];
+    ecus: Source[];
+    suggestions?: {
+      item: string;
+      line: string;
+      unit: string;
+      currency: string;
+      similarity: number;
+      ecus_count: number;
+      equal_numbers: string[];
+    }[];
+    converted?: Record<
+      string,
+      {
+        unit: string;
+        target: string;
+        qty: string;
+        price?: string;
+        factor: string;
+      }
+    >;
+    d365: { sources: Source[]; conflicts: string[] }[];
+  };
+};
+export type Report = {
+  id: number;
+  packing_rows: Source[];
+  manifest: {
+    revision?: {
+      parent: number;
+      actor: string;
+      note: string;
+      changes: {
+        kind: string;
+        sheet: number;
+        row: number;
+        field: string;
+        before: unknown;
+        after: unknown;
+      }[];
+    };
+  };
+  rows: Row[];
+  warnings: { conflicting_lines: number; unpaired_packing: number };
+};
+const labels: Record<string, string> = {
+  MATCH: "Khớp",
+  MISMATCH: "Sai lệch",
+  MISSING: "Thiếu",
+  REVIEW: "Cần xem",
+  NOT_FOUND: "Không tìm thấy",
+};
+const names: Record<string, string> = {
+  po: "PO",
+  line: "Dòng D365",
+  ecus: "Mã ECUS",
+  hs: "HS",
+  customs: "Mã HQ",
+  hq_unit: "ĐVT HQ",
+  packing: "Packing List",
+  independent_pl: "PL tham chiếu sheet khác",
+  pl_unit: "Đơn vị PL",
+  pl_qty: "Số lượng PL",
+  qty: "Số lượng",
+  price: "Đơn giá",
+  amount: "Thành tiền",
+  currency: "Tiền tệ",
+  arithmetic: "SL × giá",
+  unit: "Đơn vị",
+  mfg: "MFG Part Number",
+};
+const confirmed = (r: Row) => r.history.at(-1)?.decision === "CONFIRM";
+async function api(url: string, init?: RequestInit) {
+  const response = await fetch("/api/runs" + url, init);
+  const value = await response.json();
+  if (!response.ok)
+    throw Error(
+      typeof value.detail === "string"
+        ? value.detail
+        : "Kiểm tra dữ liệu nhập.",
+    );
+  return value;
+}
+function App() {
+  const [runs, setRuns] = useState<Run[]>([]),
+    [report, setReport] = useState<Report>();
+  const [filter, setFilter] = useState(""),
+    [query, setQuery] = useState(""),
+    [current, setCurrent] = useState<Row>();
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [upload, setUpload] = useState(false);
+  const run = runs.find((r) => r.id === report?.id);
+  const latest = runs.find((r) => r.job_id === run?.job_id)?.id === report?.id;
+  const revision = report?.manifest.revision;
+  async function task(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function load(id?: number) {
+    const all: Run[] = await api("");
+    setRuns(all);
+    setCurrent(undefined);
+    setFilter("");
+    setQuery("");
+    if (all.length) setReport(await api("/" + (id ?? all[0].id)));
+    setUpload(!all.length);
+  }
+  useEffect(() => {
+    void task(() => load());
+  }, []);
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const body = new FormData(e.currentTarget);
+    void task(async () => {
+      const saved = await api("", { method: "POST", body });
+      await load(saved.id);
+    });
+  }
+  function review(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!current || !report) return;
+    const body = Object.fromEntries(new FormData(e.currentTarget));
+    void task(async () => {
+      await api(
+        "/" +
+          report.id +
+          "/rows/" +
+          current.sheet_no +
+          "/" +
+          current.row_no +
+          "/reviews",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
+      const next: Report = await api("/" + report.id);
+      setReport(next);
+      setCurrent(
+        next.rows.find(
+          (r) => r.sheet_no === current.sheet_no && r.row_no === current.row_no,
+        ),
+      );
+    });
+  }
+  const rows = report?.rows ?? [];
+  function rerun(body: object) {
+    if (!current || !report) return;
+    void task(async () => {
+      const saved = await api("/" + report.id + "/rerun", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const next: Report = await api("/" + saved.id);
+      setRuns(await api(""));
+      setReport(next);
+      setFilter("");
+      setQuery("");
+      setCurrent(
+        next.rows.find(
+          (r) => r.sheet_no === current.sheet_no && r.row_no === current.row_no,
+        ),
+      );
+      document.querySelector("aside")?.scrollTo(0, 0);
+    });
+  }
+  const shown = rows.filter(
+    (r) =>
+      (!filter ||
+        filter === r.status ||
+        (filter === "OPEN" && !confirmed(r))) &&
+      (
+        r.evidence.invoice.data.po +
+        " " +
+        r.evidence.invoice.data.item
+      ).includes(query.toUpperCase().trim()),
+  );
+  return (
+    <>
+      <header>
+        <b>SPOX</b> <span>Đối chiếu đơn mua hàng</span>
+        <small>● &nbsp; Cục bộ</small>
+      </header>
+      <main>
+        <div className="bar">
+          <h1>Đối chiếu PO</h1>
+          {!!runs.length && (
+            <>
+              <select
+                aria-label="Lần chạy"
+                disabled={busy}
+                value={report?.id}
+                onChange={(e) => {
+                  const id = +e.target.value;
+                  void task(() => load(id));
+                }}
+              >
+                {runs.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label} · Lần #{r.id}
+                  </option>
+                ))}
+              </select>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setUpload(!upload);
+                  setCurrent(undefined);
+                }}
+              >
+                {upload ? "Đóng" : "+ Nhập Excel"}
+              </button>
+            </>
+          )}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {busy && <p role="status">Đang xử lý dữ liệu…</p>}
+        {upload && (
+          <form onSubmit={submit}>
+            <h2>Nhập bộ chứng từ</h2>
+            <p>
+              Chọn ba tệp XLSX trên máy. Giữ nguyên giá trị công thức đã lưu
+              trong Excel.
+            </p>
+            <div className="files">
+              <label>
+                Mã bộ
+                <input
+                  required
+                  name="label"
+                  maxLength={80}
+                  defaultValue={run?.label}
+                />
+              </label>
+              {(["documents", "d365", "ecus"] as const).map((id, i) => (
+                <label key={id}>
+                  {["Invoice + Packing List", "D365 Open PO", "ECUS Master"][i]}
+                  <input required type="file" accept=".xlsx" name={id} />
+                </label>
+              ))}
+            </div>
+            {run && (
+              <label>
+                <input type="checkbox" name="job_id" value={run.job_id} /> Thêm
+                phiên bản cho bộ hiện tại, giữ nguyên mã bộ
+              </label>
+            )}
+            <button disabled={busy}>Nhập và đối chiếu</button>
+          </form>
+        )}
+        {report && (
+          <>
+            {revision && (
+              <details className="audit">
+                <summary>
+                  Chạy lại từ #{revision.parent} · {revision.changes.length}{" "}
+                  điều chỉnh · {revision.actor}
+                </summary>
+                <p>{revision.note}</p>
+                {revision.changes.map((c, i) => (
+                  <p key={i}>
+                    {c.kind} {c.sheet}/{c.row} · {c.field} ·{" "}
+                    {JSON.stringify(c.before)} → {JSON.stringify(c.after)}
+                  </p>
+                ))}
+              </details>
+            )}
+            <div className="stats">
+              {[
+                ["", "Dòng Invoice"],
+                ["REVIEW", "Cần xem"],
+                ["NOT_FOUND", "Không tìm thấy"],
+                ["OPEN", "Chưa xác nhận"],
+              ].map(([key, title]) => (
+                <button
+                  className={filter === key ? "active" : ""}
+                  key={key}
+                  onClick={() => setFilter(key)}
+                >
+                  {title}
+                  <strong>
+                    {
+                      rows.filter(
+                        (r) =>
+                          !key ||
+                          r.status === key ||
+                          (key === "OPEN" && !confirmed(r)),
+                      ).length
+                    }
+                  </strong>
+                </button>
+              ))}
+            </div>
+            <p>
+              {new Set(rows.map((r) => r.evidence.invoice.data.po)).size} PO ·{" "}
+              {report.warnings.conflicting_lines} khóa xung đột trong toàn bộ
+              D365 · {report.warnings.unpaired_packing} dòng PL ngoài Invoice
+            </p>
+            <section>
+              <div className="bar">
+                <input
+                  placeholder="Tìm PO hoặc mã hàng"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <select
+                  aria-label="Trạng thái"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option value="">Mọi trạng thái</option>
+                  <option value="OPEN">Chưa xác nhận</option>
+                  {Object.entries(labels).map(([k, v]) => (
+                    <option value={k} key={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+                <small>{shown.length} dòng</small>
+              </div>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "Hàng",
+                        "PO",
+                        "Line",
+                        "Mã hàng",
+                        "SL",
+                        "ĐVT",
+                        "Thành tiền",
+                        "Kết quả",
+                        "Review",
+                      ].map((s) => (
+                        <th key={s}>{s}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((r) => {
+                      const a = r.evidence.invoice.data;
+                      return (
+                        <tr
+                          key={r.sheet_no + "-" + r.row_no}
+                          onClick={() => setCurrent(r)}
+                        >
+                          <td>{r.row_no}</td>
+                          <td>{a.po}</td>
+                          <td>{r.selected_line ?? "—"}</td>
+                          <td>
+                            <button className="link">
+                              {a.item || "Xem dòng"}
+                            </button>
+                          </td>
+                          <td>{a.qty}</td>
+                          <td>{a.unit}</td>
+                          <td>
+                            {a.amount} {a.currency}
+                          </td>
+                          <td>
+                            <span className={r.status}>{labels[r.status]}</span>
+                          </td>
+                          <td>{confirmed(r) ? "Đã xác nhận" : "Xem →"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {!shown.length && <p>Không có dòng phù hợp.</p>}
+            </section>
+          </>
+        )}
+        {current && report && (
+          <div className="shade" onClick={() => setCurrent(undefined)}>
+            <aside onClick={(e) => e.stopPropagation()}>
+              <div className="bar">
+                <h2>
+                  Lần #{report.id} · Hàng {current.row_no} ·{" "}
+                  {labels[current.status]}
+                </h2>
+                <button onClick={() => setCurrent(undefined)}>Đóng</button>
+              </div>
+              <h3>{current.evidence.invoice.data.item}</h3>
+              {Object.entries(current.evidence.converted ?? {}).map(
+                ([side, c]) => (
+                  <p key={side} className="suggest">
+                    Invoice → {side === "packing" ? "PL" : "D365"} · 1 {c.unit}{" "}
+                    = {c.factor} {c.target} · SL {c.qty ?? "—"} {c.target}{" "}
+                    {c.price && " · Đơn giá " + c.price}
+                  </p>
+                ),
+              )}
+              {error && <p role="alert">{error}</p>}
+              <div className="checks">
+                {Object.entries(current.checks).map(([k, v]) => (
+                  <span key={k} className={v}>
+                    {names[k] ?? k} · {labels[v]}
+                  </span>
+                ))}
+              </div>
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {[
+                        "Nguồn",
+                        "Sheet / hàng",
+                        "SL",
+                        "ĐVT",
+                        "Đơn giá",
+                        "Tiền",
+                        "Loại tiền",
+                      ].map((t) => (
+                        <th key={t}>{t}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      current.evidence.invoice,
+                      ...current.evidence.packing,
+                      ...current.evidence.d365.flatMap((d) => d.sources),
+                    ].map((s, i) => (
+                      <tr key={i}>
+                        <td>
+                          {i === 0
+                            ? "Invoice"
+                            : i <= current.evidence.packing.length
+                              ? "PL"
+                              : "D365"}
+                        </td>
+                        <td>
+                          {s.sheet} / {s.row}
+                        </td>
+                        {["qty", "unit", "price", "amount", "currency"].map(
+                          (k) => (
+                            <td key={k}>{s.data[k] || "—"}</td>
+                          ),
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {current.evidence.ecus.map((s) => (
+                <p key={s.sheet + "-" + s.row}>
+                  ECUS · HS {s.data.hs || "—"} · Mã HQ {s.data.customs || "—"} ·
+                  ĐVT {s.data.hq_unit || "—"}
+                </p>
+              ))}
+              <details>
+                <summary>Nguồn, công thức và ứng viên</summary>
+                <pre>{JSON.stringify(current.evidence, null, 2)}</pre>
+              </details>
+              {latest ? (
+                <Editor
+                  key={
+                    report.id + "-" + current.sheet_no + "-" + current.row_no
+                  }
+                  row={current}
+                  report={report}
+                  busy={busy}
+                  save={rerun}
+                />
+              ) : (
+                <p>Mở phiên bản mới nhất của bộ để chỉnh sửa và chạy lại.</p>
+              )}
+              <form key={current.history.length} onSubmit={review}>
+                <h2>Ghi nhận review</h2>
+                <p>Xác nhận giữ nguyên kết quả do hệ thống tính.</p>
+                <label>
+                  Người kiểm tra
+                  <input required name="actor" maxLength={80} />
+                </label>
+                <label>
+                  Lý do
+                  <input required name="note" maxLength={500} />
+                </label>
+                <input
+                  type="hidden"
+                  name="decision"
+                  value={confirmed(current) ? "REOPEN" : "CONFIRM"}
+                />
+                <button disabled={busy}>
+                  {confirmed(current) ? "Mở lại" : "Xác nhận đã xem"}
+                </button>
+              </form>
+              {current.history.map((v, i) => (
+                <p key={i}>
+                  {new Date(v.created_at).toLocaleString("vi-VN")} · {v.actor} ·{" "}
+                  {v.decision} · {v.note}
+                </p>
+              ))}
+            </aside>
+          </div>
+        )}
+      </main>
+    </>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
