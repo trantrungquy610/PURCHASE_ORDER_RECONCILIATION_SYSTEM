@@ -212,8 +212,29 @@ def create_run(
 @protected.get("/api/runs")
 def list_runs():
     with connect() as db:
-        return db.execute("""SELECT r.id,j.label,r.job_id,r.created_at FROM runs r
+        return db.execute("""SELECT r.id,j.label,j.vendor,r.job_id,r.created_at FROM runs r
                            JOIN jobs j ON j.id=r.job_id ORDER BY r.id DESC""").fetchall()
+
+
+class PurchaseOrder(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    po: str = Field(min_length=1, max_length=100)
+
+
+@protected.post("/api/runs/{run}/lookup")
+def lookup_order(run: int, body: PurchaseOrder):
+    """Tra toàn bộ Line của một PO trong phiên bản đã lưu, kể cả Line chưa ghép."""
+    with connect() as db:
+        if not db.execute("SELECT 1 FROM runs WHERE id=%s", (run,)).fetchone():
+            raise HTTPException(404, "Không tìm thấy lần chạy.")
+        lines = db.execute(
+            """SELECT d.line_no,d.sources,d.conflicts,r.sheet_no,r.row_no
+               FROM d365_lines d LEFT JOIN results r
+               ON (r.run_id,r.selected_po,r.selected_line)=(d.run_id,d.po,d.line_no)
+               WHERE d.run_id=%s AND d.po=%s ORDER BY d.line_no""",
+            (run, body.po.upper()),
+        ).fetchall()
+        return {"lines": lines}
 
 
 @protected.get("/api/runs/{run}")

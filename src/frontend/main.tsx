@@ -3,10 +3,11 @@ import React, { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { Editor } from "./Editor";
+import { Mapping, type MappingData } from "./Mapping";
 import { PdfSummary, type Summary } from "./PdfSummary";
 import { Session, request } from "./Session";
 
-type Run = { id: number; job_id: number; label: string };
+type Run = { id: number; job_id: number; label: string; vendor: string };
 export type Source = {
   ocr?: Record<string, { box: number[] }>;
   page?: number;
@@ -58,9 +59,9 @@ export type Report = {
   pdf_summary?: Summary;
   id: number;
   packing_rows: Source[];
-  manifest: {
+  manifest: MappingData & {
     extraction_id?: number;
-    pages?: { size?: number[] }[];
+    pages?: { size?: number[]; kind: string; file: number; page: number }[];
     revision?: {
       parent: number;
       actor: string;
@@ -233,6 +234,13 @@ function App({ jobId }: { jobId: number }) {
         {busy && <p role="status">Đang xử lý dữ liệu…</p>}
         {report && (
           <>
+            <p className="runInfo">
+              Bộ <b>{run?.label}</b> · Nhà cung cấp khai báo{" "}
+              <b>{run?.vendor || "Chưa nhập"}</b> ·{" "}
+              {report.manifest.extraction_id ? "PDF" : "Excel"} ·{" "}
+              {latest ? "Mới nhất" : "Lịch sử"}
+            </p>
+            <Mapping key={report.id} report={report} open={setCurrent} />
             {report.pdf_summary && (
               <PdfSummary
                 summary={report.pdf_summary}
@@ -461,10 +469,20 @@ function App({ jobId }: { jobId: number }) {
                 </table>
               </div>
               {current.evidence.ecus.map((s) => (
-                <p key={s.sheet + "-" + s.row}>
-                  ECUS · HS {s.data.hs || "—"} · Mã HQ {s.data.customs || "—"} ·
-                  ĐVT {s.data.hq_unit || "—"}
-                </p>
+                <div className="suggest" key={s.sheet + "-" + s.row}>
+                  <b>
+                    ECUS ·{" "}
+                    {s.data.local_name || s.data.description || s.data.item}
+                  </b>
+                  <p>
+                    HS {s.data.hs || "—"} · Mã HQ {s.data.customs || "—"} · ĐVT
+                    HQ {s.data.hq_unit || "—"}
+                  </p>
+                  <p>
+                    AX UOM {s.data.ax || "—"} · Quy đổi theo nguồn{" "}
+                    {s.data.factor || "—"} · ĐVT 2 {s.data.dvt2 || "—"}
+                  </p>
+                </div>
               ))}
               <details>
                 <summary>Nguồn, công thức và ứng viên</summary>

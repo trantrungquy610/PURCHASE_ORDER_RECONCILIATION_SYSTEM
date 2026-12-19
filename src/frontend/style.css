@@ -292,6 +292,37 @@ tbody tr:hover {
   padding: 0;
   text-align: left;
 }
+.mapping {
+  border: 1px solid #d3e2e6;
+  padding: 16px;
+  background: white;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.sheetList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.sheetList details {
+  padding: 12px;
+  background: #f1f7f8;
+  border-radius: 8px;
+}
+.sheetList span {
+  display: inline-block;
+  background: white;
+  padding: 3px 6px;
+  margin: 3px;
+  border-radius: 4px;
+}
+.mapping label {
+  margin: 0;
+}
+.mapping tbody tr {
+  cursor: default;
+}
 td span,
 .checks span {
   padding: 4px 9px;

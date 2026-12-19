@@ -49,6 +49,8 @@ D365 = [
         "Currency",
     ],
     ["A", "01", "X", 2, "EA", 4, 8, "USD"],
+    ["A", "02", "Y", 1, "EA", 2, 2, "USD"],
+    ["B", "01", "X", 2, "EA", 4, 8, "USD"],
 ]
 ECUS = [
     ["Part Number", "HS Code", "Mã HQ", "AX UOM", "DVT HQ"],
@@ -105,6 +107,14 @@ def run():
             assert summary()["detected_pos"] == ["A"]
             assert main.list_jobs()["dashboard"]["lines"] == initial["lines"] + 1
             row = main.detail(saved["id"])["rows"][0]
+            lines = main.lookup_order(saved["id"], main.PurchaseOrder(po=" a "))[
+                "lines"
+            ]
+            assert [v["line_no"] for v in lines] == ["01", "02"]
+            assert lines[0]["row_no"] == row["row_no"] and lines[1]["row_no"] is None
+            assert not main.lookup_order(saved["id"], main.PurchaseOrder(po="absent"))[
+                "lines"
+            ]
             assert row["status"] == "MISMATCH"
             assert row["evidence"]["packing"][0]["sheet"] == 2
             for decision, status in [("CONFIRM", "DONE"), ("REOPEN", "REVIEW")]:
