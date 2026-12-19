@@ -1,0 +1,26 @@
+/assignment/
+/data/
+/storage/
+/graphify-out/
+**/graphify-out/
+**/.graphify/
+docs/.obsidian/
+docs/Graphify/
+/docs/Khao sat du lieu.md
+docs/.trash/
+.venv*/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+node_modules/
+dist/
+*.log
+*.xlsx
+*.xls
+*.pdf
+*.zip
+*.sqlite*

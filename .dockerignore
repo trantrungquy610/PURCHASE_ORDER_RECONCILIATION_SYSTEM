@@ -1,0 +1,13 @@
+**
+!package*.json
+!requirements.txt
+!src/
+!src/frontend/
+!src/frontend/*.tsx
+!src/frontend/*.html
+!src/frontend/*.css
+!src/backend/
+!src/backend/**/
+!src/backend/**/*.py
+!migrations/
+!migrations/*.sql
