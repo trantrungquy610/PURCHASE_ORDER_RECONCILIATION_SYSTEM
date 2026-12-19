@@ -13,6 +13,15 @@
 7. Nhập lý do và bấm **Lưu chỉnh sửa**. Xem lịch sử để kiểm tra người sửa, thời gian và giá trị trước/sau. Chỉ lưu khi có thay đổi. Bản mới quét có thể xác nhận nguyên trạng khi đã kiểm tra đúng.
 8. Chọn hai workbook tham chiếu D365 và ECUS. Sau khi kiểm tra toàn bộ trang, đánh dấu xác nhận và bấm **Xác nhận và chạy đối chiếu**. Lần chạy được lưu cùng Job. Bản OCR đã xác nhận chuyển sang chỉ đọc. Nếu cần sửa tiếp, dùng luồng điều chỉnh theo phiên bản hoặc quét bản mới.
 
+## Kịch bản demo từ ảnh đến Line
+
+1. Chọn bản quét mới nhất. Xem các ô PO và thành tiền màu vàng trước. Với Invoice, hệ thống đọc lại PO trên các kênh màu và các vùng có lề khác nhau. Chỉ dùng một phương án duy nhất đọc được tại ô đó nếu khác đúng một ký tự và xuất hiện ở lượt đọc đầu ít nhất 3 lần, đồng thời ít nhất gấp 4 lần PO gốc trong cùng PDF. Hai PO thật vẫn có thể rất giống nhau. Kiểm tra lại với ảnh trước khi xác nhận.
+2. Với thành tiền, hệ thống đọc kênh đỏ và giá trị lớn nhất của ba kênh màu để giảm ảnh hưởng dấu màu. Chỉ đề xuất vào nháp khi hai kết quả đọc cùng giá trị chuẩn hóa và bằng chính xác số lượng nhân đơn giá theo Decimal. Trường hợp làm tròn hoặc mực che kín cần xem thủ công. JSON gốc giữ các lượt đọc ở `reads`, giá trị dùng thay thế ở `refined`. Đọc lại cùng ảnh vẫn có thể cùng sai.
+3. Bấm **Xác minh nhãn** để nhập mã từ ảnh khi dự đoán đang ẩn. Dùng danh sách để bỏ qua ô mờ. **Xác minh và tiếp tục** lưu một nhãn và chuyển đến ô chưa chấm. Chọn lại dòng đã chấm để sửa hoặc **Rút nhãn**. Có thể thực hiện cả sau khi xác nhận OCR. Nhãn không sửa dữ liệu đối chiếu. **Tải nhãn JSON riêng tư** xuất định dạng dùng với `--labels` bên dưới. Giữ tệp ngoài Git và tránh thư mục đồng bộ.
+4. Quay về bản OCR, lưu các chỉnh sửa, chọn D365 và ECUS. Bấm **Xem trước đối chiếu** để xem bảng tổng hợp trước khi xác nhận. Bấm thẻ chưa khớp rồi chọn dòng để về đúng ảnh. Preview chỉ tính trên bản đã lưu và không tạo lịch sử chạy. Khi đổi tệp hoặc chỉnh dữ liệu, cần xem trước lại.
+5. Sau khi kiểm tra, xác nhận để mở màn hình kết quả. Thẻ **Line D365** lọc cả dòng có trạng thái tổng hợp do lỗi khác. Bấm dòng, đối chiếu ảnh Invoice, PL, thông tin PO, đơn vị và ứng viên. Nếu mã chứng từ thực sự khác danh mục, giữ nguyên và ghi căn cứ ở **Ghi nhận review**. Một ứng viên duy nhất vẫn có thể sai.
+6. Nếu xác minh được lỗi, sửa mã trong Invoice. Chỉ điền thử sang PL sau khi kiểm tra ảnh riêng của dòng PL đã ghép duy nhất. Rà soát thay đổi, đánh dấu xác minh, nhập lý do và bấm **Lưu phiên bản và chạy lại**. Đóng bảng chi tiết để so số Line khớp giữa hai lần. Chọn lần cũ để kiểm tra lịch sử. Điểm OCR dùng nhãn hiện tại và bản nháp ban đầu, không tăng theo chỉnh sửa hậu kiểm.
+
 ## Kiểm tra ký tự mã hàng
 
 Với bản quét mới, RapidOCR đọc lại riêng cột Item bằng vùng cắt rộng hơn ở chân chữ để giữ nét gạch dưới bị tách khỏi dòng. Cả hai lượt dùng cùng ảnh và cùng mô hình nên vẫn có thể cùng sai. Ô vàng cũng báo khi hai lượt đọc khác nhau. Trong JSON gốc, `text` và `score` giữ lần đọc đầu, `expanded` giữ lần đọc thứ hai. `use_expanded` cho biết bản nháp ban đầu đã dùng kết quả mở rộng khi thay đổi duy nhất là thêm dấu `_` vào mã có sẵn. Bản nháp cũ giữ nguyên, cần quét mới để có lần đọc thứ hai.
@@ -42,6 +51,11 @@ $d365 = (Get-Item assignment/original/POD*.xlsx).FullName
 - Không tra cứu danh mục trong bước OCR. Khi xác nhận, xử lý từng trang như một sheet logic, đánh số liên tục trong hai file. Giữ số tệp, trang thật và hàng trong trang. Tái sử dụng đối chiếu, review, lịch sử và dashboard. Kết quả thiếu khóa có thể xuất phát từ OCR hoặc dữ liệu thật. Không dùng tỷ lệ tìm thấy khóa làm thước đo độ chính xác OCR.
 
 ## Lưu trữ và API
+
+[Migration 004](../migrations/004_labels.sql) lưu lịch sử nhãn theo bản OCR, trang logic, dòng và phiên bản. Mỗi lần ghi giữ người thao tác và thời gian. Phiên bản cũ bị từ chối với HTTP 409. Rút nhãn tạo phiên bản có giá trị null. Chạy migration theo README nếu dùng volume cũ.
+
+- `PUT /api/extractions/{id}/labels` nhận page, row, version và item dạng chuỗi hoặc null. Trang logic và dòng tính từ 1. GET chi tiết OCR trả thêm assessment gồm entries và scores.
+- `POST /api/extractions/{id}/preview` nhận multipart revision, d365, ecus. Dùng chung bước đọc và đối chiếu với confirm. GET chi tiết lần chạy PDF trả thêm pdf_summary.
 
 [Migration 003](../migrations/003_pdf.sql) lưu JSON gốc và bản làm việc trong extractions, ảnh JPEG đã căn thẳng trong extraction_pages và từng lần sửa trong extraction_edits. Dữ liệu nhạy cảm nằm trong volume PostgreSQL. Giữ PDF gốc ở thư mục riêng. API trả JSON qua phiên đã đăng nhập. Ảnh chỉ tải theo từng trang.
 
