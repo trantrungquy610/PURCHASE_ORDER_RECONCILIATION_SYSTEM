@@ -8,7 +8,7 @@ import { request } from "./Session";
 import { PdfReview } from "./PdfReview";
 
 const states = {
-  DRAFT: "Chưa nhập file",
+  DRAFT: "Chưa đối chiếu",
   REVIEW: "Cần review",
   DONE: "Hoàn tất",
 };

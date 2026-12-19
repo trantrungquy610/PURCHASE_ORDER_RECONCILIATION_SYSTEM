@@ -173,6 +173,27 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
     cells = raw?.rows[row];
   const locked = !!busy || !!record?.run_id;
   const columns = record?.fields[page?.kind] ?? [];
+  // Serial numbers are a review hint only. Never assign a D365 line here.
+  const opposite = page?.kind === "invoice" ? "packing" : "invoice";
+  const peers = pages.flatMap((p, i) =>
+    p.kind === opposite ? p.rows.map((values, n) => ({ values, i, n })) : [],
+  );
+  const hints =
+    page?.rows.map((values) => {
+      const exact = peers.some(
+        (other) =>
+          values[1] &&
+          values[2] &&
+          values[1] === other.values[1] &&
+          values[2] === other.values[2],
+      );
+      if (exact) return null;
+      const same = peers.filter(
+        (other) => values[0] && values[0] === other.values[0],
+      );
+      return { peer: same.length === 1 ? same[0] : undefined };
+    }) ?? [];
+  const hint = hints[row];
   const image = "/api/extractions/" + record?.id + "/pages/" + (index + 1);
   const box =
     selected?.box ??
@@ -380,11 +401,13 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
                       {page.rows.map((values, n) => (
                         <option key={n} value={n}>
                           Dòng {n + 1} / {page.rows.length}{" "}
-                          {columns.some((_, j) =>
-                            flagged(raw.rows[n][j], values[j]),
-                          )
-                            ? " · Kiểm tra"
-                            : ""}
+                          {hints[n]
+                            ? " · Lệch khóa"
+                            : columns.some((_, j) =>
+                                  flagged(raw.rows[n][j], values[j]),
+                                )
+                              ? " · Kiểm tra"
+                              : ""}
                         </option>
                       ))}
                     </select>
@@ -396,6 +419,31 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
                       →
                     </button>
                   </div>
+                  {hint && (
+                    <div className="reviewHint">
+                      <b>
+                        Chưa thấy cùng PO và mã hàng trong {roles[opposite]}.
+                      </b>
+                      {hint.peer && (
+                        <>
+                          <p>
+                            Cùng STT trên chứng từ kia · {hint.peer.values[1]} ·{" "}
+                            {hint.peer.values[2]}. Kiểm tra ảnh trước khi sửa.
+                          </p>
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => {
+                              if (hint.peer)
+                                focusPage(hint.peer.i, hint.peer.n);
+                            }}
+                          >
+                            Xem dòng cùng STT →
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
                   <p>
                     Ô vàng có độ tin cậy dưới 90% hoặc thiếu giá trị. Bấm vào
                     trường để phóng to ảnh. Kiểm tra cả mã dài dù điểm cao.

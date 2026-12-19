@@ -105,3 +105,10 @@
     max-width: 100%;
   }
 }
+.reviewHint {
+  padding: 12px;
+  background: #fff5de;
+  border-left: 4px solid #d69a31;
+  color: #825313;
+  overflow-wrap: anywhere;
+}
