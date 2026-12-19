@@ -1,9 +1,23 @@
 import unittest
 
-from src.backend.extraction.pdf import classify, header, normalize, read_document
+from src.backend.extraction.pdf import (
+    classify,
+    header,
+    normalize,
+    packing_totals,
+    read_document,
+)
 
 
 class PDFTests(unittest.TestCase):
+    def test_group_totals(self):
+        words = [
+            {"text": "TOTAL GROSS WEIGHT", "box": [0, 90, 120, 100]},
+            {"text": "45,6 KG", "box": [150, 91, 180, 100]},
+        ]
+        self.assertEqual(packing_totals(words)["gross"]["text"], "45,6")
+        self.assertEqual(normalize("total", "12.345.67"), "12345.67")
+
     def test_content_not_filename(self):
         self.assertEqual(classify("Commercial invoice\nUnit Price")[0], "invoice")
         self.assertEqual(classify("Invoice No. Packing list Net Weight")[0], "packing")

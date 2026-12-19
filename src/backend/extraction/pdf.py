@@ -68,6 +68,9 @@ def normalize(key, text):
             value = value.replace(".", "").replace(",", ".")
         elif re.fullmatch(r"\d+,\d{1,2}", value):
             value = value.replace(",", ".")
+        elif key == "total" and re.fullmatch(r"\d{1,3}(\.\d{3})+\.\d{2}", value):
+            whole, cents = value.rsplit(".", 1)
+            value = whole.replace(".", "") + "." + cents
         return value if re.fullmatch(r"\d{1,16}(\.\d{1,12})?", value) else ""
     return value
 
@@ -218,6 +221,30 @@ def header(words):
     return result
 
 
+def packing_totals(words):
+    fields = {}
+    for word in words:
+        label = re.sub("[^A-Z]", "", word["text"].upper())
+        if not label.startswith("TOTAL"):
+            continue
+        name = "net" if "NET" in label else "gross" if "GROSS" in label else "package"
+        x, y = word["box"][:2]
+        candidates = [
+            w
+            for w in words
+            if w["box"][0] > x + 30
+            and abs(w["box"][1] - y) < 24
+            and re.match(r"\d", w["text"])
+        ]
+        if candidates:
+            nearest = min(candidates, key=lambda w: w["box"][0])
+            value = nearest["text"]
+            if name != "package":
+                value = re.sub(r"\s*KGS?\.?$", "", value, flags=re.IGNORECASE)
+            fields[name] = {**nearest, "text": value}
+    return fields
+
+
 def read_document(blob):
     if not blob.startswith(b"%PDF-") or len(blob) > 16_000_000:
         raise ValueError("Expected PDF")
@@ -265,6 +292,18 @@ def read_document(blob):
             rows = read_cells(gray, xs, bands)
             fields = header(words)
             if kind == "packing" and ys:
+                # A blank separator across the last two columns indicates merged groups.
+                for index in (7, 8):
+                    left, right = xs[index] + 8, xs[index + 1] - 8
+                    boundaries = [
+                        gray[y - 9 : y + 10, left:right] for y, _ in bands[1:]
+                    ]
+                    if boundaries and all(
+                        np.mean(np.min(strip, axis=0) < 150) < 0.6
+                        for strip in boundaries
+                    ):
+                        for row in rows:
+                            row[index]["merged"] = True
                 totals = [
                     w
                     for w in words
@@ -281,6 +320,17 @@ def read_document(blob):
                                 if xs[index] <= w["box"][0] < xs[index + 1]:
                                     fields[name] = w
                 fields.pop("total", None)
+                fields.update(
+                    packing_totals(
+                        totals
+                        + [
+                            w
+                            for w in words
+                            if w["box"][1] >= ys[-1] - 10
+                            and not w["text"].upper().startswith("TOTAL")
+                        ]
+                    )
+                )
             pages.append(
                 {
                     "page": page.number + 1,

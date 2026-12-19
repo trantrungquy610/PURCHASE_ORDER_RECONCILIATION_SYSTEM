@@ -22,7 +22,13 @@ def draft(original):
         rows = []
         for row in p["rows"]:
             keys = FIELDS.get(kind, [""] * 9)
-            rows.append([normalize(k, c["text"]) for k, c in zip(keys, row)] + [""])
+            rows.append(
+                [
+                    "" if c.get("merged") else normalize(k, c["text"])
+                    for k, c in zip(keys, row)
+                ]
+                + [""]
+            )
         pages.append(
             {
                 "kind": kind,
