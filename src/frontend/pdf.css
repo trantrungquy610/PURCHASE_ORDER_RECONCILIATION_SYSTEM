@@ -1,0 +1,107 @@
+.ocrGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.paper {
+  position: sticky;
+  top: 8px;
+  align-self: start;
+  background: #edf2f4;
+  text-align: center;
+  padding: 12px;
+  border-radius: 10px;
+}
+.paper a {
+  color: #126960;
+  font-weight: 600;
+}
+.preview {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  line-height: 0;
+}
+.preview img {
+  max-width: 100%;
+  max-height: 61vh;
+}
+.marker {
+  position: absolute;
+  background: #08bdaa30;
+  outline: 2px solid #008475;
+}
+.paper svg {
+  display: block;
+  width: 100%;
+  height: 112px;
+  background: white;
+  margin: 10px auto;
+}
+.pageTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0;
+}
+.pageTabs button {
+  flex: 1;
+  min-width: 135px;
+  background: #edf3f6;
+  color: #345067;
+}
+.pageTabs button[aria-pressed="true"] {
+  color: white;
+  background: #076964;
+}
+.ocr details {
+  margin: 15px 0;
+}
+.ocr summary {
+  margin-bottom: 12px;
+}
+.ocr label small {
+  font-size: 12px;
+  color: #506779;
+}
+.ocr .editgrid span {
+  display: block;
+  color: #53697d;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+}
+.ocr .editgrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ocr .wide {
+  grid-column: 1/-1;
+}
+.ocr .flagged input {
+  border-color: #dcb055;
+  background: #fff9ec;
+}
+.ocr .pager {
+  margin: 16px 0;
+}
+.ocr .bar input {
+  flex: 1;
+  min-width: 120px;
+}
+@media (max-width: 850px) {
+  .ocrGrid {
+    grid-template-columns: 1fr;
+  }
+  .paper {
+    position: static;
+  }
+  .preview img {
+    max-height: 50vh;
+  }
+  .ocr .pager {
+    gap: 4px;
+  }
+  .ocr select {
+    max-width: 100%;
+  }
+}

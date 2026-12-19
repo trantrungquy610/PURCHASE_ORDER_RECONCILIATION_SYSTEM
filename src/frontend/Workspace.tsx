@@ -1,5 +1,11 @@
-import React, { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import React, {
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { request } from "./Session";
+import { PdfReview } from "./PdfReview";
 
 const states = {
   DRAFT: "Chưa nhập file",
@@ -20,7 +26,7 @@ type Job = {
   created_at: string;
 };
 type Data = { jobs: Job[]; dashboard: Record<string, number> };
-type Page = "home" | "list" | "new" | "detail" | "edit" | "results";
+type Page = "home" | "list" | "new" | "detail" | "edit" | "results" | "pdf";
 const date = (s: string) =>
   new Date(s).toLocaleString("vi-VN", {
     dateStyle: "short",
@@ -381,6 +387,9 @@ export function Workspace({
               </div>
             </form>
           )}
+          {page === "pdf" && job && (
+            <PdfReview job={job.id} done={() => go("results", job.id)} />
+          )}
           {page === "detail" && job && (
             <>
               <div className="bar">
@@ -421,6 +430,15 @@ export function Workspace({
                   {job.lines} dòng · {job.pending} dòng ngoại lệ chưa xác nhận ·
                   Tạo lúc {date(job.created_at)}
                 </p>
+              </section>
+              <section className="bar">
+                <div style={{ flex: 1 }}>
+                  <h2>Invoice và Packing List dạng PDF</h2>
+                  <p>Nhận diện loại trang, quét OCR hoặc mở bản nháp đã lưu.</p>
+                </div>
+                <button disabled={busy} onClick={() => go("pdf", job.id)}>
+                  Mở OCR và kiểm tra
+                </button>
               </section>
               <form onSubmit={upload}>
                 <h2>

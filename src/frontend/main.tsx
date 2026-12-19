@@ -7,6 +7,8 @@ import { Session, request } from "./Session";
 
 type Run = { id: number; job_id: number; label: string };
 export type Source = {
+  page?: number;
+  file?: number;
   sheet: number;
   row: number;
   data: Record<string, string>;
@@ -319,7 +321,12 @@ function App({ jobId }: { jobId: number }) {
                           key={r.sheet_no + "-" + r.row_no}
                           onClick={() => setCurrent(r)}
                         >
-                          <td>{r.row_no}</td>
+                          <td>
+                            {r.evidence.invoice.page
+                              ? "Tr. " + r.evidence.invoice.page + " / "
+                              : ""}
+                            {r.row_no}
+                          </td>
                           <td>{a.po}</td>
                           <td>{r.selected_line ?? "—"}</td>
                           <td>
@@ -380,7 +387,7 @@ function App({ jobId }: { jobId: number }) {
                     <tr>
                       {[
                         "Nguồn",
-                        "Sheet / hàng",
+                        "Trang hoặc sheet / hàng",
                         "SL",
                         "ĐVT",
                         "Đơn giá",
@@ -406,7 +413,10 @@ function App({ jobId }: { jobId: number }) {
                               : "D365"}
                         </td>
                         <td>
-                          {s.sheet} / {s.row}
+                          {s.page
+                            ? "PDF " + s.file + " · tr. " + s.page
+                            : s.sheet}{" "}
+                          / {s.row}
                         </td>
                         {["qty", "unit", "price", "amount", "currency"].map(
                           (k) => (
