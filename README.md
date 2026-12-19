@@ -1,6 +1,6 @@
 # SPOX · Đối chiếu Purchase Order
 
-Đề tài 02 · SPOX chạy cục bộ với React, FastAPI và PostgreSQL 17. Nhập workbook, đối chiếu theo PO và Line, xem gợi ý mã, xác nhận hệ số UOM, hiệu chỉnh Invoice và PL rồi chạy lại theo phiên bản. RapidOCR hiện chỉ chạy trong khảo sát.
+Đề tài 02 · SPOX chạy cục bộ với React, FastAPI và PostgreSQL 17. Nhập Excel hoặc quét PDF bằng RapidOCR, kiểm tra dữ liệu, đối chiếu theo PO và Line, xem gợi ý mã, xác nhận hệ số UOM và chạy lại theo phiên bản.
 
 ## Chạy demo trên Windows
 
@@ -10,12 +10,17 @@ Bật Docker Desktop ở chế độ Linux containers. Tại thư mục gốc, d
 python tools/init_env.py
 docker compose up -d --wait db
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U spox -d spox -f /docker-entrypoint-initdb.d/002_jobs.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U spox -d spox -f /docker-entrypoint-initdb.d/003_pdf.sql
 docker compose up -d --build --wait web
 ```
 
-Mở [SPOX](http://127.0.0.1:8135). Khi khởi tạo volume trống, PostgreSQL tự chạy [migration 001](migrations/001_excel.sql) và [002](migrations/002_jobs.sql). Lệnh psql ở trên bổ sung schema cho volume cũ và chạy lại được. Giữ nguyên mật khẩu trong `.env` cho các lần sau. Không chia sẻ file này. Dùng `docker compose stop` để dừng mà vẫn giữ dữ liệu. Không xóa volume nếu cần lịch sử.
+Mở [SPOX](http://127.0.0.1:8135). Khi khởi tạo volume trống, PostgreSQL tự chạy [migration 001](migrations/001_excel.sql), [002](migrations/002_jobs.sql) và [003](migrations/003_pdf.sql). Lệnh psql ở trên bổ sung schema cho volume cũ và chạy lại được. Giữ nguyên mật khẩu trong `.env` cho các lần sau. Không chia sẻ file này. Dùng `docker compose stop` để dừng mà vẫn giữ dữ liệu. Không xóa volume nếu cần lịch sử.
 
 Đăng nhập bằng `admin` và giá trị `APP_PASSWORD` trong `.env` do script tạo. Chạy lại script trên máy đã có database để bổ sung mật khẩu mà vẫn giữ mật khẩu PostgreSQL. CLI nhập liệu cũng yêu cầu mật khẩu này. Cookie HttpOnly có thời hạn 8 giờ. Đăng xuất hoặc khởi động lại web sẽ kết thúc phiên. Chỉ dùng một tiến trình web trên loopback. Không chia sẻ .env hoặc đưa bản demo lên mạng.
+
+**Luồng PDF** · Trong **Bộ chứng từ**, mở bộ và chọn **Mở OCR và kiểm tra**. Chọn hai PDF hoặc mở bản nháp. Kiểm tra mọi trang trước khi gửi D365 và ECUS để đối chiếu. Xem [hướng dẫn OCR và kiểm thử](docs/PDF%20OCR.md).
+
+**Luồng Excel**
 
 1. Từ **Tổng quan**, bấm **Đối chiếu** để xem bộ hiện có. Hoặc chọn **Tạo bộ chứng từ**, nhập mã, nhà cung cấp và PO, rồi tải Invoice và PL chung hoặc riêng cùng D365 và ECUS. Xem [hướng dẫn quản lý bộ](docs/Quan%20ly%20bo.md).
 2. Chọn **Nhập và đối chiếu** một lần rồi đợi. Lọc **Không tìm thấy** và mở dòng để xem khóa nào thiếu. So sánh với một dòng **Cần xem**. Mở phần nguồn để kiểm tra công thức và các ứng viên.
@@ -94,4 +99,4 @@ Giữ file gốc ngoài `src/`. Ứng dụng lưu dữ liệu đã đọc và c�
 
 - Dùng Git và commit theo từng phần chạy được. Chạy `git status --short --ignored` để kiểm tra trước khi thêm file. Không đẩy dữ liệu, bản trích xuất, đồ thị hoặc khóa API lên remote.
 - Đề bài yêu cầu dữ liệu thật khi demo. Các mã trong unit test chỉ dùng để kiểm tra logic. Giữ nguyên file nguồn, tránh dịch vụ AI bên ngoài khi chưa có phép. Kiểm tra quyền đồng bộ vì thư mục nằm trong OneDrive.
-- Công cụ AI đã dùng gồm OpenAI Codex để thiết kế, viết mã, tài liệu và kiểm thử, RapidOCR để khảo sát PDF cục bộ. Graphify chạy phân tích cú pháp cục bộ.
+- Công cụ AI đã dùng gồm OpenAI Codex để thiết kế, viết mã, tài liệu và kiểm thử, RapidOCR để nhận diện chữ trong PDF cục bộ trên web và trong khảo sát. Graphify chạy phân tích cú pháp cục bộ.

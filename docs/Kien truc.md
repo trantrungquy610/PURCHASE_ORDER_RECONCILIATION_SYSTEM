@@ -1,14 +1,17 @@
-# Kiến trúc SPOX · Excel v2
+# Kiến trúc SPOX · Excel và PDF
 
 [[00 - Bat dau|Trang chính]] · [[Excel v1|Mô hình dữ liệu, mapping và API]] · [[Doi chieu|Yêu cầu nghiệp vụ]]
 
 ## Phạm vi đang chạy
 
-React + TypeScript biên dịch bằng Vite, FastAPI phục vụ giao diện và API cùng origin. PostgreSQL 17 chỉ nằm trong mạng Docker Compose. Cổng web gắn với 127.0.0.1. [[Excel v2]] bổ sung chỉnh sửa sau trích xuất và quy đổi theo phiên bản trên schema 001. Ứng dụng dành cho demo nội bộ một người dùng. [[Quan ly bo]] mô tả xác thực, Dashboard và quản lý Job theo [migration 002](../migrations/002_jobs.sql). Chưa có phân quyền nhiều người dùng hoặc nhập PDF trong web.
+React + TypeScript biên dịch bằng Vite, FastAPI phục vụ giao diện và API cùng origin. PostgreSQL 17 chỉ nằm trong mạng Docker Compose. Cổng web gắn với 127.0.0.1. [[Excel v2]] bổ sung chỉnh sửa và quy đổi. [[Quan ly bo]] mô tả xác thực, Dashboard và Job theo [migration 002](../migrations/002_jobs.sql). [[PDF OCR]] mô tả phân loại, nhận dạng và xác nhận theo [migration 003](../migrations/003_pdf.sql). Ứng dụng dành cho demo nội bộ một người dùng.
 
 ```mermaid
 flowchart LR
   UI[React] -->|3 hoặc 4 XLSX| API[FastAPI]
+  UI -->|2 PDF| OCR[RapidOCR]
+  OCR --> Draft[Bản nháp và ảnh trang]
+  Draft -->|Kiểm tra và xác nhận cùng D365 và ECUS| I
   API --> X[Đọc nhãn và công thức]
   X --> I[Chỉ mục D365 và ECUS]
   I --> R[Đối chiếu từng dòng]
@@ -20,11 +23,15 @@ flowchart LR
 
 Trong `src/backend`, extraction/excel.py đảm nhiệm cấu trúc nguồn, mapping/indexes.py xử lý xung đột và chỉ mục, reconciliation/engine.py tính trạng thái thuần, api/main.py điều phối và ghi dữ liệu. selection.py là ví dụ chọn dòng ban đầu, không phải bộ xử lý chính. Giao diện nằm trong `src/frontend`.
 
-## ERD của migration 001
+## ERD chính
 
 ```mermaid
 erDiagram
     jobs ||--o{ runs : versions
+    jobs ||--o{ extractions : drafts
+    extractions ||--|{ extraction_pages : previews
+    extractions ||--o{ extraction_edits : corrections
+    extractions o|--o| runs : confirmed
     runs ||--|{ document_lines : contains
     runs ||--|{ d365_lines : snapshots
     runs ||--|{ ecus_items : snapshots

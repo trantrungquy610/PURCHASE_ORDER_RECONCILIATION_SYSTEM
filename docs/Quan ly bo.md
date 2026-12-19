@@ -8,7 +8,7 @@
 2. Từ **Tổng quan**, xem các chỉ số và thanh phân bố trạng thái. Bấm **Xem danh sách** trong thẻ cần review để lọc. Chọn mã bộ để mở thông tin, hoặc bấm **Đối chiếu** để đi thẳng đến lần chạy mới nhất.
 3. Trong **Bộ chứng từ**, tìm theo mã bộ, nhà cung cấp, PO khai báo hoặc PO đọc từ Invoice. Mã bộ mới phải duy nhất khi so không phân biệt chữ hoa và chữ thường.
 4. Chọn **Tạo bộ chứng từ**, nhập mã, tên nhà cung cấp và các PO nếu biết. Tách nhiều PO bằng dấu phẩy. Có thể lưu bộ trước khi có file. **Sửa thông tin** chỉ thay đổi dữ liệu quản lý bộ. PO khai báo khác PO trên Invoice sẽ có cảnh báo.
-5. Ở trang chi tiết, tải workbook Invoice + PL hoặc đánh dấu hai file riêng. Chọn thêm D365 và ECUS rồi bấm **Nhập và đối chiếu**. Chỉ dùng XLSX theo cấu trúc hỗ trợ. Hai file riêng dùng số sheet liên tục trong cùng lần chạy, trường file_sheet của PL giữ số sheet gốc.
+5. Ở trang chi tiết, chọn **Mở OCR và kiểm tra** cho [[PDF OCR]]. Job chỉ có bản nháp vẫn ở trạng thái chưa đối chiếu. Với Excel, tải workbook Invoice + PL hoặc đánh dấu hai file riêng. Chọn thêm D365 và ECUS rồi bấm **Nhập và đối chiếu**. Hai file riêng dùng số sheet liên tục trong cùng lần chạy, trường file_sheet của PL giữ số sheet gốc.
 6. Dùng bộ chọn phiên bản để xem lần cũ. Khi quay về Tổng quan, số liệu được đọc lại. Bấm **Đăng xuất** khi không sử dụng.
 
 ## Cách tính
