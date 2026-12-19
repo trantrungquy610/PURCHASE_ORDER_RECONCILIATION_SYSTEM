@@ -12,6 +12,7 @@ from fastapi import HTTPException, UploadFile
 
 from src.backend.api import main
 from src.backend.api.extractions import ReviewDraft, routes
+from src.backend.api.labels import Label
 
 
 def run():
@@ -31,6 +32,35 @@ def run():
         pages = deepcopy(initial["working"])
         pages[0]["rows"][0][3] += " TEST"
         request = SimpleNamespace(state=SimpleNamespace(actor="integration"))
+        empty = next(
+            (e for e in initial["assessment"]["entries"] if not e["verified"]), None
+        )
+        if empty:
+            # Exercise independent storage and withdrawal inside the rollback.
+            payload = Label(
+                page=empty["sheet"],
+                row=empty["row"],
+                version=empty["version"],
+                item="TEST",
+            )
+            scored = api["label"](identifier, payload, request)
+            assert (
+                scored["scores"][empty["kind"]]["verified"]
+                == initial["assessment"]["scores"][empty["kind"]]["verified"] + 1
+            )
+            assert api["detail"](identifier)["working"] == initial["working"]
+            try:
+                api["label"](identifier, payload, request)
+            except HTTPException as exc:
+                assert exc.status_code == 409
+            else:
+                raise AssertionError("Stale label accepted")
+            payload.item = None
+            payload.version += 1
+            assert (
+                api["label"](identifier, payload, request)["scores"]
+                == initial["assessment"]["scores"]
+            )
         edit = ReviewDraft(revision=initial["revision"], note="rollback", pages=pages)
         revision = api["edit"](identifier, edit, request)["revision"]
         updated = api["detail"](identifier)

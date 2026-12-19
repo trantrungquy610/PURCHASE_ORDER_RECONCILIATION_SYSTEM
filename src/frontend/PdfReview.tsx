@@ -2,6 +2,7 @@ import React, { useEffect, useState, type FormEvent } from "react";
 import { request } from "./Session";
 import { ItemSuggestions } from "./ItemSuggestions";
 import "./pdf.css";
+import { LabelReview, type Assessment, ScoresView } from "./LabelReview";
 
 type Kind = "unknown" | "invoice" | "packing";
 type Version = {
@@ -31,6 +32,7 @@ type Raw = {
 };
 type Page = { kind: Kind; header: Record<string, string>; rows: string[][] };
 type Draft = Version & {
+  assessment: Assessment;
   original: Raw[];
   working: Page[];
   fields: Record<Kind, string[]>;
@@ -89,6 +91,7 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
     [selected, setSelected] = useState<Cell>(),
     [note, setNote] = useState("");
   const [scan, setScan] = useState(false);
+  const [labeling, setLabeling] = useState(false);
   const dirty =
     !!record && JSON.stringify(record.working) !== JSON.stringify(pages);
   const url = "/jobs/" + job + "/extractions";
@@ -258,12 +261,31 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
       </label>
     );
   }
+  if (record && labeling)
+    return (
+      <LabelReview
+        id={record.id}
+        assessment={record.assessment}
+        pages={record.original}
+        close={() => setLabeling(false)}
+        update={(assessment) => setRecord({ ...record, assessment })}
+      />
+    );
   return (
     <section className="ocr">
       <div className="bar">
         <h2>Kiểm tra trích xuất PDF</h2>
         {!!versions.length && (
           <>
+            {!!record?.assessment.entries.length && !scan && (
+              <button
+                className="quiet"
+                disabled={!!busy || dirty}
+                onClick={() => setLabeling(true)}
+              >
+                Xác minh nhãn
+              </button>
+            )}
             <select
               aria-label="Bản OCR"
               disabled={!!busy || dirty}
@@ -312,6 +334,7 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
 
       {record && page && raw && !scan && (
         <>
+          <ScoresView scores={record.assessment.scores} />
           <div className="pageTabs">
             {pages.map((p, i) => (
               <button

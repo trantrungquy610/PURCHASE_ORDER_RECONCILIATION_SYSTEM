@@ -1,6 +1,7 @@
 import unittest
 
-from tools.evaluate_ocr import distance, report, template, verified_labels
+from src.backend.extraction.metrics import distance, report
+from tools.evaluate_ocr import template, verified_labels
 
 
 class EvaluationTest(unittest.TestCase):

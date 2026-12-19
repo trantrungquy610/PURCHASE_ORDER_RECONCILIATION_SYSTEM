@@ -12,6 +12,7 @@ from ..extraction.excel import extract
 from ..extraction.pdf import FIELDS, read_document
 from ..extraction.review import changes, draft, prepared
 from ..reconciliation.engine import reconcile
+from .labels import Label, labels, write_label
 
 
 class Page(BaseModel):
@@ -111,7 +112,13 @@ def routes(connect, save):
                 (identifier,),
             ).fetchall()
             record["fields"] = FIELDS
+            record["assessment"] = labels(db, identifier, record["original"])
             return record
+
+    @router.put("/extractions/{identifier}/labels")
+    def label(identifier: int, body: Label, request: Request):
+        with connect() as db:
+            return write_label(db, identifier, body, request.state.actor)
 
     @router.get("/extractions/{identifier}/pages/{page}")
     def image(identifier: int, page: int):

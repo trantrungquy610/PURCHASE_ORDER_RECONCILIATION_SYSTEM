@@ -11,10 +11,11 @@ python tools/init_env.py
 docker compose up -d --wait db
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U spox -d spox -f /docker-entrypoint-initdb.d/002_jobs.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U spox -d spox -f /docker-entrypoint-initdb.d/003_pdf.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U spox -d spox -f /docker-entrypoint-initdb.d/004_labels.sql
 docker compose up -d --build --wait web
 ```
 
-Mở [SPOX](http://127.0.0.1:8135). Khi khởi tạo volume trống, PostgreSQL tự chạy [migration 001](migrations/001_excel.sql), [002](migrations/002_jobs.sql) và [003](migrations/003_pdf.sql). Lệnh psql ở trên bổ sung schema cho volume cũ và chạy lại được. Giữ nguyên mật khẩu trong `.env` cho các lần sau. Không chia sẻ file này. Dùng `docker compose stop` để dừng mà vẫn giữ dữ liệu. Không xóa volume nếu cần lịch sử.
+Mở [SPOX](http://127.0.0.1:8135). Khi khởi tạo volume trống, PostgreSQL tự chạy [migration 001](migrations/001_excel.sql), [002](migrations/002_jobs.sql), [003](migrations/003_pdf.sql) và [004](migrations/004_labels.sql). Lệnh psql ở trên bổ sung schema cho volume cũ và chạy lại được. Giữ nguyên mật khẩu trong `.env` cho các lần sau. Không chia sẻ file này. Dùng `docker compose stop` để dừng mà vẫn giữ dữ liệu. Không xóa volume nếu cần lịch sử.
 
 Đăng nhập bằng `admin` và giá trị `APP_PASSWORD` trong `.env` do script tạo. Chạy lại script trên máy đã có database để bổ sung mật khẩu mà vẫn giữ mật khẩu PostgreSQL. CLI nhập liệu cũng yêu cầu mật khẩu này. Cookie HttpOnly có thời hạn 8 giờ. Đăng xuất hoặc khởi động lại web sẽ kết thúc phiên. Chỉ dùng một tiến trình web trên loopback. Không chia sẻ .env hoặc đưa bản demo lên mạng.
 
