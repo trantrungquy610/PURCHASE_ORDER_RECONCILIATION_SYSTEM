@@ -1,0 +1,306 @@
+"""Local OCR for ruled, nine-column SPOX scans. No master data is used."""
+
+import itertools
+import re
+from functools import lru_cache
+from hashlib import sha256
+from threading import Lock
+
+import cv2
+import numpy as np
+import pymupdf
+from rapidocr_onnxruntime import RapidOCR
+
+LOCK = Lock()
+WIDTH = 2380
+FIELDS = {
+    "invoice": [
+        "no",
+        "po",
+        "item",
+        "description",
+        "origin",
+        "unit",
+        "qty",
+        "price",
+        "amount",
+    ],
+    "packing": [
+        "no",
+        "po",
+        "item",
+        "description",
+        "unit",
+        "qty",
+        "net",
+        "gross",
+        "package",
+    ],
+}
+NUMBERS = {"qty", "price", "amount", "net", "gross", "total"}
+
+
+@lru_cache(maxsize=1)
+def model():
+    return RapidOCR(intra_op_num_threads=3, inter_op_num_threads=1)
+
+
+def classify(text):
+    compact = re.sub(r"[^A-Z]", "", text.upper())
+    signals = {
+        "invoice": ["COMMERCIALINVOICE", "UNITPRICE", "AMOUNT"],
+        "packing": ["PACKINGLIST", "NETWEIGHT", "GROSSWEIGHT", "PACKAGENO"],
+    }
+    found = {k: [t for t in keys if t in compact] for k, keys in signals.items()}
+    hits = [k for k, t in found.items() if len(t) >= 2]
+    return hits[0] if len(hits) == 1 else "unknown", found["invoice"] + found["packing"]
+
+
+def normalize(key, text):
+    value = text.strip().upper()
+    if key in ("po", "item"):
+        return re.sub(r"\s+", "", value)
+    if key in NUMBERS:
+        value = value.replace(" ", "")
+        if re.fullmatch(r"\d{1,3}(,\d{3})+\.\d+", value):
+            value = value.replace(",", "")
+        elif re.fullmatch(r"\d{1,3}(\.\d{3})+,\d+", value):
+            value = value.replace(".", "").replace(",", ".")
+        elif re.fullmatch(r"\d+,\d{1,2}", value):
+            value = value.replace(",", ".")
+        return value if re.fullmatch(r"\d{1,16}(\.\d{1,12})?", value) else ""
+    return value
+
+
+def render(page):
+    scale = WIDTH / page.rect.width
+    if not 0.7 < page.rect.height / page.rect.width < 2:
+        raise ValueError("Unsupported page shape")
+    pix = page.get_pixmap(
+        matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY
+    )
+    im = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
+    small = cv2.resize((im < 160).astype("uint8") * 255, None, fx=0.4, fy=0.4)
+    lines = cv2.HoughLinesP(
+        small, 1, np.pi / 900, 110, minLineLength=300, maxLineGap=12
+    )
+    slopes = (
+        []
+        if lines is None
+        else [
+            np.degrees(np.arctan2(y2 - y, x2 - x))
+            for x, y, x2, y2 in lines.reshape(-1, 4)
+            if x2 - x > 300 and abs(y2 - y) < 40
+        ]
+    )
+    angle = float(np.median(slopes)) if slopes else 0
+    return cv2.warpAffine(
+        im,
+        cv2.getRotationMatrix2D((pix.width / 2, pix.height / 2), angle, 1),
+        (pix.width, pix.height),
+        borderValue=255,
+    )
+
+
+def grid(gray):
+    bw = (gray < 165).astype("uint8") * 255
+
+    def segments(shape):
+        mask = cv2.morphologyEx(bw, cv2.MORPH_OPEN, np.ones(shape, np.uint8))
+        return [
+            cv2.boundingRect(c)
+            for c in cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[
+                0
+            ]
+        ]
+
+    vertical = [b for b in segments((65, 1)) if b[3] > 550 and b[0] > 25 and b[2] < 40]
+    groups = [[b for b in vertical if abs(b[1] - v[1]) < 22] for v in vertical]
+    cluster = max(groups, key=len, default=[])
+    xs = sorted(x + w // 2 for x, y, w, h in cluster)
+    if len(xs) != 10 or min(np.diff(xs)) < 40:
+        return [], []
+    top = int(np.median([v[1] for v in cluster]))
+    bottom = int(np.median([v[1] + v[3] for v in cluster]))
+    ys = [top]
+    for mid in sorted(
+        y + h // 2 for x, y, w, h in segments((1, 130)) if w > 1150 and h < 35
+    ):
+        if ys[-1] + 25 < mid < bottom - 20:
+            ys.append(mid)
+    ys.append(bottom)
+    return xs, ys
+
+
+def strips(cell):
+    # Separate wrapped text lines first so identifiers are read in visual order.
+    dark = cell < 165
+    active = np.flatnonzero(dark.sum(axis=1) >= 3)
+    groups = np.split(active, np.flatnonzero(np.diff(active) > 3) + 1)
+    for g in groups:
+        if len(g) < 6:
+            continue
+        cols = np.flatnonzero(dark[g[0] : g[-1] + 1].sum(axis=0) >= 2)
+        if len(cols) < 3:
+            continue
+        crop = cell[max(0, g[0] - 4) : g[-1] + 5, max(0, cols[0] - 4) : cols[-1] + 5]
+        yield cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR)
+
+
+def read_cells(gray, xs, bands):
+    cells = []
+    snippets = []
+    for top, bottom in bands:
+        for left, right in itertools.pairwise(xs):
+            parts = list(strips(gray[top + 6 : bottom - 6, left + 5 : right - 5]))
+            cells.append({"box": [left, top, right, bottom], "count": len(parts)})
+            snippets.extend(parts)
+    predictions = iter(model().text_rec(snippets)[0]) if snippets else iter(())
+    for cell in cells:
+        pieces = [next(predictions) for _ in range(cell.pop("count"))]
+        cell["text"] = "\n".join(t for t, _ in pieces)
+        cell["score"] = round(
+            min((float(s) for _, s in pieces if np.isfinite(s)), default=0), 3
+        )
+    return [cells[i : i + 9] for i in range(0, len(cells), 9)]
+
+
+def tokens(gray, offset=0):
+    result, _ = model()(gray)
+    return [
+        {
+            "text": text,
+            "score": round(float(score), 3),
+            "box": [
+                int(box[0][0]),
+                int(box[0][1]) + offset,
+                int(box[2][0]),
+                int(box[2][1]) + offset,
+            ],
+        }
+        for box, text, score in result or []
+    ]
+
+
+def header(words):
+    result = {}
+    for word in words:
+        text = word["text"].strip()
+        for key, pattern in {
+            "vendor": r"SELLER",
+            "buyer": r"BUYER",
+            "date": r"DATE",
+            "invoice_no": r"INVOICE\s*(?:NO\.?|#)",
+            "total": r"TOTAL(?:\s+AMOUNT)?",
+        }.items():
+            m = re.match(pattern, text, re.IGNORECASE)
+            if not m or key in result:
+                continue
+            val = text[m.end() :].lstrip(" :.-")
+            ref = word
+            if not val or key == "total":
+                near = [
+                    w
+                    for w in words
+                    if w["box"][0] > word["box"][0] + 30
+                    and abs(w["box"][1] - word["box"][1]) < 16
+                ]
+                if near:
+                    ref = sorted(near, key=lambda w: w["box"][0])[
+                        -1 if key == "total" else 0
+                    ]
+                    val = ref["text"]
+            if val:
+                result[key] = {**ref, "text": val}
+        currency = re.search(r"\b(USD|EUR|VND|CNY|JPY)\b", text.upper())
+        if currency:
+            result["currency"] = {**word, "text": currency[1]}
+    return result
+
+
+def read_document(blob):
+    if not blob.startswith(b"%PDF-") or len(blob) > 16_000_000:
+        raise ValueError("Expected PDF")
+    pages = []
+    previews = []
+    with LOCK, pymupdf.open(stream=blob, filetype="pdf") as doc:
+        if doc.needs_pass or not 1 <= len(doc) <= 6:
+            raise ValueError("Unsupported document")
+        for page in doc:
+            gray = render(page)
+            xs, ys = grid(gray)
+            words = tokens(
+                gray[: ys[1] if ys and ys[0] > gray.shape[0] * 0.18 else 440]
+                if ys
+                else gray
+            )
+            kind, reasons = classify(" ".join(w["text"] for w in words))
+            if ys and ys[-1] < gray.shape[0] * 0.8:
+                words += tokens(gray[ys[-1] : ys[-1] + 235], ys[-1])
+            if (
+                kind == "unknown"
+                and not reasons
+                and pages
+                and xs
+                and ys[0] < gray.shape[0] * 0.18
+            ):
+                previous = pages[-1]
+                if (
+                    previous["kind"] != "unknown"
+                    and len(previous["xs"]) == 10
+                    and max(abs(a - b) for a, b in zip(xs, previous["xs"])) < 30
+                ):
+                    kind = previous["kind"]
+                    reasons = ["CONTINUATION_GRID"]
+            skip = (
+                1
+                if ys
+                and (
+                    ys[0] > gray.shape[0] * 0.18
+                    or (reasons and reasons != ["CONTINUATION_GRID"])
+                )
+                else 0
+            )
+            bands = [(a, b) for a, b in zip(ys[skip:], ys[skip + 1 :]) if b - a > 65]
+            rows = read_cells(gray, xs, bands)
+            fields = header(words)
+            if kind == "packing" and ys:
+                totals = [
+                    w
+                    for w in words
+                    if w["text"].upper().startswith("TOTAL")
+                    and w["box"][1] >= ys[-1] - 10
+                ]
+                if totals:
+                    y = totals[0]["box"][1]
+                    for w in words:
+                        if abs(w["box"][1] - y) < 18:
+                            for index, name in enumerate(
+                                ("net", "gross", "package"), 6
+                            ):
+                                if xs[index] <= w["box"][0] < xs[index + 1]:
+                                    fields[name] = w
+                fields.pop("total", None)
+            pages.append(
+                {
+                    "page": page.number + 1,
+                    "kind": kind,
+                    "signals": reasons,
+                    "xs": xs,
+                    "rows": rows,
+                    "header": fields,
+                    "words": words,
+                    "size": [gray.shape[1], gray.shape[0]],
+                    "language": "en"
+                    if reasons and reasons != ["CONTINUATION_GRID"]
+                    else "unknown",
+                }
+            )
+            previews.append(
+                cv2.imencode(
+                    ".jpg",
+                    cv2.resize(gray, None, fx=0.67, fy=0.67),
+                    [cv2.IMWRITE_JPEG_QUALITY, 87],
+                )[1].tobytes()
+            )
+    return {"sha256": sha256(blob).hexdigest(), "pages": pages}, previews
