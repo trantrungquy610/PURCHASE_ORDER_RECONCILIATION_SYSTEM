@@ -1,6 +1,142 @@
 * {
   box-sizing: border-box;
 }
+:root {
+  --ink: #102e41;
+  --brand: #066b66;
+  --line: #d9e4ea;
+  --shadow: 0 3px 10px #183c5008;
+}
+:focus-visible {
+  outline: 3px solid #129b96;
+  outline-offset: 3px;
+}
+body:has(.shade) {
+  overflow: hidden;
+}
+.pageTitle > div {
+  margin-right: auto;
+}
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 1.35px;
+  font-weight: 700;
+  color: var(--brand);
+  text-transform: uppercase;
+}
+.crumb {
+  align-self: center;
+  color: #546c79;
+  white-space: nowrap;
+}
+.crumb::before {
+  content: "›";
+  margin-right: 16px;
+}
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+.queue {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+.queue h2 {
+  margin: 5px 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+.queue p {
+  margin: 0;
+}
+.attention {
+  background: #fff7e3;
+  color: #795517;
+  padding: 9px 14px;
+  border-radius: 7px;
+  margin-bottom: 12px;
+  justify-content: space-between;
+}
+.runInfo b {
+  color: var(--ink);
+}
+.badge {
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.rowTitle {
+  position: sticky;
+  top: -26px;
+  z-index: 3;
+  padding: 16px 0;
+  justify-content: space-between;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.resultsTable td:nth-child(4) button {
+  max-width: 32ch;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.resultsTable td:nth-child(5),
+.resultsTable td:nth-child(7) {
+  text-align: right;
+}
+.resultsTable th:nth-child(5),
+.resultsTable th:nth-child(7) {
+  text-align: right;
+}
+.resultsTable td:nth-child(2),
+aside td:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+  box-shadow: 2px 0 0 #e5edf2;
+}
+aside tr:hover td:first-child,
+.resultsTable tr:hover td:nth-child(2) {
+  background: #f4faf9;
+}
+.workspace select,
+.workspace input,
+.bar > * {
+  max-width: 100%;
+}
+.workspace form input::file-selector-button {
+  border: 0;
+  border-radius: 5px;
+  padding: 7px 10px;
+  margin-right: 10px;
+  color: var(--brand);
+  background: #e6f4f2;
+  font-weight: 600;
+  cursor: pointer;
+}
+section,
+.kpis > div,
+.stats button,
+.mapping {
+  box-shadow: var(--shadow);
+}
+.workspace .stats button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.workspace button:disabled {
+  cursor: not-allowed;
+}
+.workspace .link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.workspace [role="alert"] {
+  padding: 12px 16px;
+  border-radius: 8px;
+}
+.workspace [role="status"] {
+  color: var(--brand);
+}
 .login {
   display: grid;
   place-items: center;
@@ -69,6 +205,7 @@
   font-size: 32px;
   line-height: 1.6;
   color: #132f42;
+  font-variant-numeric: tabular-nums;
 }
 .kpis > div:nth-child(3) strong {
   color: #97600c;
@@ -161,9 +298,17 @@ header,
   flex-wrap: wrap;
 }
 header {
-  background: #102e41;
+  background: var(--ink);
   color: white;
   padding: 16px 5%;
+}
+header button {
+  background: #ffffff10;
+  border-color: #ffffff40;
+  padding: 6px 12px;
+}
+header button:hover {
+  background: #ffffff25;
 }
 header b {
   font-size: 21px;
@@ -209,7 +354,7 @@ tbody tr {
   cursor: pointer;
 }
 button {
-  background: #066b66;
+  background: var(--brand);
   color: white;
   font-weight: 600;
   border-color: transparent;
@@ -402,6 +547,58 @@ summary {
   font-weight: 600;
 }
 @media (max-width: 650px) {
+  main {
+    margin: 16px auto;
+  }
+  .pageTitle > div {
+    width: 100%;
+  }
+  .overview {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .queue {
+    padding: 15px 0 0;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .rowTitle {
+    top: -12px;
+    gap: 6px;
+  }
+  .rowTitle h2 {
+    font-size: 16px;
+    flex: 1;
+  }
+  .legend {
+    gap: 8px 14px;
+  }
+  .resultsTable td:nth-child(2) {
+    position: static;
+  }
+  header {
+    justify-content: space-between;
+  }
+  .metadata {
+    padding: 16px;
+  }
+  .workspace .bar input[type="search"] {
+    width: 100%;
+  }
+  .kpis > div,
+  .stats button,
+  .files > * {
+    min-width: 0;
+  }
+  .workspace .files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .workspace .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace .stats button {
+    overflow-wrap: anywhere;
+  }
   .stats {
     grid-template-columns: 1fr 1fr;
     gap: 6px;

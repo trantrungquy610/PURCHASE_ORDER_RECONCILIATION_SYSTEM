@@ -217,6 +217,11 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
       return { peer: same.length === 1 ? same[0] : undefined };
     }) ?? [];
   const hint = hints[row];
+  const alerts = (page?.rows ?? []).flatMap((values, n) =>
+    hints[n] || columns.some((_, i) => flagged(raw?.rows[n]?.[i], values[i]))
+      ? [n]
+      : [],
+  );
   const image = "/api/extractions/" + record?.id + "/pages/" + (index + 1);
   const box =
     selected?.box ??
@@ -476,6 +481,23 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
                     >
                       →
                     </button>
+                  </div>
+                  <div className="bar attention">
+                    <b>{alerts.length} dòng có cảnh báo trên trang</b>
+                    {alerts.some((n) => n !== row) && (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() =>
+                          focusPage(
+                            index,
+                            alerts.find((n) => n > row) ?? alerts[0],
+                          )
+                        }
+                      >
+                        Cảnh báo tiếp theo →
+                      </button>
+                    )}
                   </div>
                   {hint && (
                     <div className="reviewHint">

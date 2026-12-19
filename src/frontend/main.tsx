@@ -106,6 +106,7 @@ const names: Record<string, string> = {
   mfg: "MFG Part Number",
 };
 const confirmed = (r: Row) => r.history.at(-1)?.decision === "CONFIRM";
+const pending = (r: Row) => r.status !== "MATCH" && !confirmed(r);
 async function api(url: string, init?: RequestInit) {
   return request("/runs" + url, init);
 }
@@ -195,6 +196,7 @@ function App({ jobId }: { jobId: number }) {
   const shown = rows.filter(
     (r) =>
       (!filter ||
+        (filter === "PENDING" && pending(r)) ||
         (filter.startsWith("check-") &&
           r.checks[filter.slice(6)] !== "MATCH") ||
         filter === r.status ||
@@ -202,12 +204,14 @@ function App({ jobId }: { jobId: number }) {
       (
         r.evidence.invoice.data.po +
         " " +
-        r.evidence.invoice.data.item
+        r.evidence.invoice.data.item +
+        " " +
+        (r.selected_line ?? "")
       ).includes(query.toUpperCase().trim()),
   );
   return (
     <>
-      <main>
+      <main className="workspace">
         <div className="bar">
           <h1>Đối chiếu PO</h1>
           {!!runs.length && (
@@ -249,7 +253,7 @@ function App({ jobId }: { jobId: number }) {
                   setFilter("check-" + key);
                   setQuery("");
                   document
-                    .querySelector(".scroll")
+                    .querySelector(".resultsTable")
                     ?.scrollIntoView({ block: "nearest" });
                 }}
               />
@@ -274,12 +278,16 @@ function App({ jobId }: { jobId: number }) {
                 ["", "Dòng Invoice"],
                 ["REVIEW", "Cần xem"],
                 ["NOT_FOUND", "Không tìm thấy"],
-                ["OPEN", "Chưa xác nhận"],
+                ["PENDING", "Ngoại lệ chưa xác nhận"],
               ].map(([key, title]) => (
                 <button
                   className={filter === key ? "active" : ""}
                   key={key}
-                  onClick={() => setFilter(key)}
+                  aria-pressed={filter === key}
+                  onClick={() => {
+                    setFilter(key);
+                    setQuery("");
+                  }}
                 >
                   {title}
                   <strong>
@@ -288,7 +296,7 @@ function App({ jobId }: { jobId: number }) {
                         (r) =>
                           !key ||
                           r.status === key ||
-                          (key === "OPEN" && !confirmed(r)),
+                          (key === "PENDING" && pending(r)),
                       ).length
                     }
                   </strong>
@@ -300,10 +308,12 @@ function App({ jobId }: { jobId: number }) {
               {report.warnings.conflicting_lines} khóa xung đột trong toàn bộ
               D365 · {report.warnings.unpaired_packing} dòng PL ngoài Invoice
             </p>
-            <section>
+            <section className="resultsTable">
               <div className="bar">
                 <input
-                  placeholder="Tìm PO hoặc mã hàng"
+                  aria-label="Tìm dòng đối chiếu"
+                  type="search"
+                  placeholder="PO, Line hoặc mã hàng"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -314,6 +324,7 @@ function App({ jobId }: { jobId: number }) {
                 >
                   <option value="">Mọi trạng thái</option>
                   <option value="OPEN">Chưa xác nhận</option>
+                  <option value="PENDING">Ngoại lệ chưa xác nhận</option>
                   {[
                     "line",
                     "po",
@@ -332,7 +343,20 @@ function App({ jobId }: { jobId: number }) {
                     </option>
                   ))}
                 </select>
-                <small>{shown.length} dòng</small>
+                {(filter || query) && (
+                  <button
+                    className="link"
+                    onClick={() => {
+                      setFilter("");
+                      setQuery("");
+                    }}
+                  >
+                    Xóa bộ lọc
+                  </button>
+                )}
+                <small aria-live="polite">
+                  {shown.length} / {rows.length} dòng
+                </small>
               </div>
               <div className="scroll">
                 <table>
@@ -396,7 +420,7 @@ function App({ jobId }: { jobId: number }) {
         {current && report && (
           <div className="shade" onClick={() => setCurrent(undefined)}>
             <aside onClick={(e) => e.stopPropagation()}>
-              <div className="bar">
+              <div className="bar rowTitle">
                 <h2>
                   Lần #{report.id} · Hàng {current.row_no} ·{" "}
                   {labels[current.status]}
@@ -404,6 +428,11 @@ function App({ jobId }: { jobId: number }) {
                 <button onClick={() => setCurrent(undefined)}>Đóng</button>
               </div>
               <h3>{current.evidence.invoice.data.item}</h3>
+              <p>
+                PO {current.evidence.invoice.data.po || "—"} · Line{" "}
+                {current.selected_line || "Chưa ghép"} ·{" "}
+                {current.evidence.invoice.data.description || "Chưa có mô tả"}
+              </p>
               {Object.entries(current.evidence.converted ?? {}).map(
                 ([side, c]) => (
                   <p key={side} className="suggest">
@@ -433,6 +462,11 @@ function App({ jobId }: { jobId: number }) {
                         "Đơn giá",
                         "Tiền",
                         "Loại tiền",
+                        "Line",
+                        "Mã hàng",
+                        "MFG Part",
+                        "Tên hàng",
+                        "Manufacturer ID",
                       ].map((t) => (
                         <th key={t}>{t}</th>
                       ))}
@@ -458,11 +492,33 @@ function App({ jobId }: { jobId: number }) {
                             : s.sheet}{" "}
                           / {s.row}
                         </td>
-                        {["qty", "unit", "price", "amount", "currency"].map(
-                          (k) => (
-                            <td key={k}>{s.data[k] || "—"}</td>
-                          ),
-                        )}
+                        {[
+                          "qty",
+                          "unit",
+                          "price",
+                          "amount",
+                          "currency",
+                          "line",
+                          "item",
+                          "mfg",
+                          "name",
+                          "manufacturer",
+                        ].map((k) => (
+                          <td
+                            key={k}
+                            className={
+                              i === 0
+                                ? undefined
+                                : current.checks[
+                                    i <= current.evidence.packing.length
+                                      ? "pl_" + k
+                                      : k
+                                  ]
+                            }
+                          >
+                            {s.data[k] || "—"}
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>

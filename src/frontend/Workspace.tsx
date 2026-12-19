@@ -9,7 +9,7 @@ import { PdfReview } from "./PdfReview";
 
 const states = {
   DRAFT: "Chưa đối chiếu",
-  REVIEW: "Cần review",
+  REVIEW: "Cần kiểm tra",
   DONE: "Hoàn tất",
 };
 type Job = {
@@ -35,7 +35,7 @@ const date = (s: string) =>
 const metrics = [
   ["total", "Tổng bộ chứng từ"],
   ["processed", "Đã đối chiếu"],
-  ["review", "Bộ cần review"],
+  ["review", "Bộ cần kiểm tra"],
   ["matched", "Dòng khớp"],
   ["mismatched", "Dòng sai lệch"],
   ["missing", "Thiếu / không thấy"],
@@ -122,6 +122,7 @@ export function Workspace({
     });
   }
   const d = data?.dashboard ?? {};
+  const pending = (data?.jobs ?? []).reduce((sum, j) => sum + j.pending, 0);
   const list = page === "list",
     home = page === "home";
   const visible = home
@@ -157,6 +158,11 @@ export function Workspace({
             › &nbsp;{job.label}
           </button>
         )}
+        {(page === "pdf" || page === "results") && (
+          <span className="crumb">
+            {page === "pdf" ? "Kiểm tra OCR" : "Đối chiếu PO"}
+          </span>
+        )}
       </nav>
       {page === "results" && job ? (
         renderResults(job.id)
@@ -166,8 +172,13 @@ export function Workspace({
           {busy && <p role="status">Đang xử lý dữ liệu…</p>}
           {(home || list) && (
             <>
-              <div className="bar">
-                <h1>{home ? "Tổng quan đối chiếu" : "Bộ chứng từ"}</h1>
+              <div className="bar pageTitle">
+                <div>
+                  <span className="eyebrow">
+                    {home ? "Theo dõi xử lý" : "Quản lý hồ sơ"}
+                  </span>
+                  <h1>{home ? "Tổng quan đối chiếu" : "Bộ chứng từ"}</h1>
+                </div>
                 <button
                   className="quiet"
                   disabled={busy}
@@ -181,10 +192,7 @@ export function Workspace({
               </div>
               {data && home && (
                 <>
-                  <p>
-                    Chỉ tính phiên bản mới nhất của mỗi bộ. Bộ đã đối chiếu có
-                    thể vẫn cần review.
-                  </p>
+                  <p>Thống kê theo lần đối chiếu mới nhất của từng bộ.</p>
                   <div className="kpis">
                     {metrics.map(([key, title], i) => (
                       <div key={key}>
@@ -203,36 +211,54 @@ export function Workspace({
                       </div>
                     ))}
                   </div>
-                  <section>
-                    <div className="bar">
-                      <h2>Kết quả theo dòng</h2>
-                      <b>{d.lines} dòng Invoice</b>
+                  <section className="overview">
+                    <div>
+                      <div className="bar">
+                        <h2>Kết quả theo dòng</h2>
+                        <b>{d.lines} dòng Invoice</b>
+                      </div>
+                      <div className="track">
+                        {["matched", "mismatched", "missing", "uncertain"].map(
+                          (k) => (
+                            <i
+                              key={k}
+                              className={k}
+                              style={{
+                                width: (100 * d[k]) / (d.lines || 1) + "%",
+                              }}
+                            />
+                          ),
+                        )}
+                      </div>
+                      <div className="legend">
+                        {[
+                          ["matched", "Khớp"],
+                          ["mismatched", "Sai lệch"],
+                          ["missing", "Thiếu / không thấy"],
+                          ["uncertain", "Cần xem"],
+                        ].map(([k, t]) => (
+                          <span key={k}>
+                            <i className={k} />
+                            {t} · {d[k]}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                    <div className="track">
-                      {["matched", "mismatched", "missing", "uncertain"].map(
-                        (k) => (
-                          <i
-                            key={k}
-                            className={k}
-                            style={{
-                              width: (100 * d[k]) / (d.lines || 1) + "%",
-                            }}
-                          />
-                        ),
+                    <div className="queue">
+                      <span className="eyebrow">Ngoại lệ chưa xác nhận</span>
+                      <h2>
+                        {pending.toLocaleString("vi-VN")} dòng · {d.review} bộ
+                      </h2>
+                      {pending > 0 ? (
+                        <button
+                          className="link"
+                          onClick={() => listJobs("REVIEW")}
+                        >
+                          Xem bộ cần kiểm tra →
+                        </button>
+                      ) : (
+                        <p>Không còn ngoại lệ chờ xử lý.</p>
                       )}
-                    </div>
-                    <div className="legend">
-                      {[
-                        ["matched", "Khớp"],
-                        ["mismatched", "Sai lệch"],
-                        ["missing", "Thiếu / không thấy"],
-                        ["uncertain", "Cần xem"],
-                      ].map(([k, t]) => (
-                        <span key={k}>
-                          <i className={k} />
-                          {t} · {d[k]}
-                        </span>
-                      ))}
                     </div>
                   </section>
                 </>
@@ -283,6 +309,7 @@ export function Workspace({
                             "PO",
                             "Dòng",
                             "Trạng thái",
+                            "Chờ kiểm tra",
                             "Lần nhập / tạo",
                             "",
                           ].map((t) => (
@@ -309,6 +336,7 @@ export function Workspace({
                                 {states[j.status]}
                               </span>
                             </td>
+                            <td>{j.run_id ? j.pending : "—"}</td>
                             <td>{date(j.processed_at ?? j.created_at)}</td>
                             <td>
                               {j.run_id && (
@@ -410,7 +438,7 @@ export function Workspace({
               <section>
                 <div className="bar">
                   <h2>{job.vendor || "Chưa nhập nhà cung cấp"}</h2>
-                  <b>{states[job.status]}</b>
+                  <b className={"badge " + job.status}>{states[job.status]}</b>
                 </div>
                 <p>PO khai báo · {job.declared_pos.join(", ") || "—"}</p>
                 <p>PO từ Invoice · {job.detected_pos.join(", ") || "—"}</p>
