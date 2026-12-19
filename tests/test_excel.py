@@ -1,10 +1,44 @@
 import unittest
-from io import BytesIO
 from importlib.util import find_spec
+from io import BytesIO
 
 
 @unittest.skipUnless(find_spec("openpyxl"), "Install requirements.txt for Excel tests")
 class WorkbookTests(unittest.TestCase):
+    def test_reordered_reference_columns_and_incomplete_sheet(self):
+        from openpyxl import Workbook
+
+        from src.backend.extraction.excel import extract
+
+        headers = [
+            "Net Amount",
+            "MFG Part Number",
+            "Currency",
+            "Line Number",
+            "Purchase Order",
+            "Item Number",
+            "Unit Price",
+            "Quantity",
+            "Unit",
+        ]
+        values = [8, "00-M", "USD", "007", "00-A", "01_X", 4, 2, "EA"]
+        wb = Workbook()
+        wb.active.append(headers[:-1])
+        for order in (headers, headers[::-1]):
+            sheet = wb.create_sheet()
+            sheet.append(order)
+            sheet.append([values[headers.index(name)] for name in order])
+        stream = BytesIO()
+        wb.save(stream)
+        tables, meta = extract(stream.getvalue(), ["d365"])
+        first, second = tables["d365"]
+        self.assertEqual(first["data"], second["data"])
+        self.assertEqual(first["data"]["line"], "007")
+        self.assertEqual(first["data"]["item"], "01_X")
+        self.assertEqual(first["data"]["mfg"], "00-M")
+        self.assertEqual(meta["sheets"][0]["kind"], "unknown")
+        self.assertEqual([s["fields"]["amount"] for s in meta["sheets"][1:]], [1, 9])
+
     def test_header_and_footer(self):
         from openpyxl import Workbook
 
