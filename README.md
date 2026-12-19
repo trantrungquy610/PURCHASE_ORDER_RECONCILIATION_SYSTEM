@@ -6,6 +6,8 @@
 
 Đọc [checklist đề 02 và ca kiểm thử](docs/Nghiem%20thu.md) để phân biệt chức năng đã có và phần hỗ trợ giới hạn.
 
+[Demo trực tiếp trong 12 phút](docs/Demo.md) · [15 câu hỏi phỏng vấn và 4 bài thực hành](docs/Phong%20van.md)
+
 [Kiến trúc và ERD](docs/Kien%20truc.md) · [API và lỗi](docs/API.md) · [Mapping cột](docs/Excel%20v1.md) · [Thuật toán và UOM](docs/Excel%20v2.md) · [OCR và nhãn](docs/PDF%20OCR.md)
 
 Chọn demo trực tiếp trên máy cục bộ. Mã nguồn không chứa chứng từ hay cơ sở dữ liệu đã nhập. Máy mới sẽ có Dashboard trống. Xin bộ nguồn qua kênh được ban tổ chức cho phép, giữ nguyên bản gốc và dùng hộp chọn tệp trên web. Thư mục `assignment/original/` chỉ cần cho các lệnh sử dụng đường dẫn mẫu. Không cần cài Node, Graphify hay Obsidian để chạy bản Docker.
