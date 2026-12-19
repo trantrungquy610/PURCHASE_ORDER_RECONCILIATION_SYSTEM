@@ -13,6 +13,27 @@
 7. Nhập lý do và bấm **Lưu chỉnh sửa**. Xem lịch sử để kiểm tra người sửa, thời gian và giá trị trước/sau. Chỉ lưu khi có thay đổi. Bản mới quét có thể xác nhận nguyên trạng khi đã kiểm tra đúng.
 8. Chọn hai workbook tham chiếu D365 và ECUS. Sau khi kiểm tra toàn bộ trang, đánh dấu xác nhận và bấm **Xác nhận và chạy đối chiếu**. Lần chạy được lưu cùng Job. Bản OCR đã xác nhận chuyển sang chỉ đọc. Nếu cần sửa tiếp, dùng luồng điều chỉnh theo phiên bản hoặc quét bản mới.
 
+## Kiểm tra ký tự mã hàng
+
+Với bản quét mới, RapidOCR đọc lại riêng cột Item bằng vùng cắt rộng hơn ở chân chữ để giữ nét gạch dưới bị tách khỏi dòng. Cả hai lượt dùng cùng ảnh và cùng mô hình nên vẫn có thể cùng sai. Ô vàng cũng báo khi hai lượt đọc khác nhau. Trong JSON gốc, `text` và `score` giữ lần đọc đầu, `expanded` giữ lần đọc thứ hai. `use_expanded` cho biết bản nháp ban đầu đã dùng kết quả mở rộng khi thay đổi duy nhất là thêm dấu `_` vào mã có sẵn. Bản nháp cũ giữ nguyên, cần quét mới để có lần đọc thứ hai.
+
+Chọn ô mã hàng và xem ảnh trước khi sửa. Vùng **Kiểm tra ký tự mã hàng** hiển thị đoạn khác giữa hai lần đọc. **Dùng OCR gốc** hoặc **Dùng OCR mở rộng** thay toàn bộ ô, kể cả phần vừa gõ. Mở **Ký tự dễ nhầm** để đổi đúng một vị trí, tính từ 1 trong ô hiện tại. Các cặp như O/0 và I/1 chỉ là gợi ý theo hình dạng. Kiểm tra lại rồi lưu kèm lý do như bước 7.
+
+## Đánh giá mã hàng cục bộ
+
+Chạy từ gốc repo với môi trường Python của ứng dụng. Lệnh đầu chỉ dùng một lần nếu chưa có mẫu. Lệnh sau chạy lại OCR và so sánh trên cùng các ô. Có thể bỏ `--d365` cùng đường dẫn nếu chỉ chấm nhãn.
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.evaluate_ocr assignment/original/265205 --template data/ocr-labels.json
+$d365 = (Get-Item assignment/original/POD*.xlsx).FullName
+.\.venv\Scripts\python.exe -m tools.evaluate_ocr assignment/original/265205 --labels data/ocr-labels.json --d365 $d365
+```
+
+- Mẫu JSON trống dùng SHA-256 của PDF, loại chứng từ, trang và dòng trong bảng trên trang, đếm từ 1. Giữ tất cả dòng. Đọc độc lập trên PDF gốc, nhập `item` dạng chuỗi giữ số 0 và dấu phân cách. Chỉ đặt `verified` thành `true` sau khi kiểm tra. Không lấy nhãn từ dự đoán hay danh mục. Thư mục data được Git bỏ qua. Kiểm tra đồng bộ OneDrive trước khi nhập dữ liệu thật.
+- So số dòng phát hiện (`detected`) với ảnh trước khi chấm. Phép đo chỉ bao gồm các ô đã phát hiện và có nhãn (`verified`). Mã được chuyển thành chữ hoa và bỏ khoảng trắng. Khi có nhãn, `exact_rate` là tỷ lệ đúng toàn mã, `cer` là tổng số lần chèn, xóa, thay ký tự tối thiểu chia cho tổng chiều dài nhãn. CER càng thấp càng tốt.
+- So sánh lượt gốc (`baseline`) và giá trị khởi tạo (`draft`). `either_crop_rate` đo tỷ lệ có ít nhất một lượt đọc đúng. `regressions` đếm mã đúng ở lượt gốc nhưng sai trong nháp. Khi chưa có nhãn, chương trình bỏ các chỉ số này.
+- `catalog_item_hits` và `catalog_pair_hits` đếm dòng có mã hoặc cặp PO + mã xuất hiện trong D365, kể cả khi nhiều Line cùng khóa. Các số này chỉ giúp phát hiện bất thường. D365 được đọc sau OCR. Nên đánh giá thêm trên bộ chưa dùng để chỉnh thuật toán trước khi kết luận về khả năng áp dụng cho mẫu khác.
+
 ## Thuật toán và giới hạn
 
 - PyMuPDF kết xuất ảnh xám. OpenCV ước lượng góc nghiêng bằng đường thẳng, phát hiện đường kẻ dọc và ngang. Bộ tách bảng chuyên cho mẫu SPOX 9 cột, một bảng trên mỗi trang. PDF không kẻ bảng, trang ngang hoặc bố cục khác có thể không tách được. Không có chức năng tự thêm dòng bị mất. Phải kiểm tra số dòng và quét lại nếu thiếu.
