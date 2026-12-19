@@ -26,9 +26,10 @@ from ..extraction.excel import extract, numeric
 from ..reconciliation.adjustments import apply_factor, edit_rows
 from ..reconciliation.engine import reconcile
 from .auth import auth, require_user
+from .extractions import routes
 from .jobs import Job, dashboard, write_job
 
-app = FastAPI(title="SPOX Excel", version="2.0", docs_url=None, redoc_url=None)
+app = FastAPI(title="SPOX", version="3.0", docs_url=None, redoc_url=None)
 logger = logging.getLogger(__name__)
 app.include_router(auth)
 protected = APIRouter(dependencies=[Depends(require_user)])
@@ -60,8 +61,13 @@ def connect():
 def save(db, job, manifest, tables, candidates, results, warnings):
     run = db.execute(
         """INSERT INTO runs(job_id,rules_version,manifest,warnings)
-                      VALUES (%s,'excel-v2',%s,%s) RETURNING id""",
-        (job, Jsonb(manifest), Jsonb(warnings)),
+                      VALUES (%s,%s,%s,%s) RETURNING id""",
+        (
+            job,
+            "pdf-v1" if "extraction_id" in manifest else "excel-v2",
+            Jsonb(manifest),
+            Jsonb(warnings),
+        ),
     ).fetchone()["id"]
     with db.cursor() as cursor:
         with cursor.copy("COPY d365_lines FROM STDIN") as stream:
@@ -351,6 +357,7 @@ def review(run: int, sheet: int, row: int, body: Review, request: Request):
             raise HTTPException(404, "Không có dòng này.") from None
 
 
+protected.include_router(routes(connect, save))
 app.include_router(protected)
 if Path("dist").exists():
     app.mount("/", StaticFiles(directory="dist", html=True), name="web")
