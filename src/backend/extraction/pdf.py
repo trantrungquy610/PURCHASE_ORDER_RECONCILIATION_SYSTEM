@@ -135,29 +135,39 @@ def grid(gray):
     return xs, ys
 
 
-def strips(cell):
+def strips(cell, *, preserve_marks=False):
     # Separate wrapped text lines first so identifiers are read in visual order.
     dark = cell < 165
     active = np.flatnonzero(dark.sum(axis=1) >= 3)
     groups = np.split(active, np.flatnonzero(np.diff(active) > 3) + 1)
-    for g in groups:
+    for index, g in enumerate(groups):
         if len(g) < 6:
             continue
-        cols = np.flatnonzero(dark[g[0] : g[-1] + 1].sum(axis=0) >= 2)
+        # An underscore can be a detached, one-pixel stroke below the baseline.
+        # Include short marks but stop before the next wrapped line.
+        limit = len(cell)
+        if preserve_marks:
+            for following in groups[index + 1 :]:
+                if len(following) >= 6:
+                    limit = following[0]
+                    break
+        end = min(limit, g[-1] + (10 if preserve_marks else 1))
+        cols = np.flatnonzero(
+            dark[g[0] : end].sum(axis=0) >= (1 if preserve_marks else 2)
+        )
         if len(cols) < 3:
             continue
-        crop = cell[max(0, g[0] - 4) : g[-1] + 5, max(0, cols[0] - 4) : cols[-1] + 5]
+        start = max(0, g[0] - 4)
+        if preserve_marks and index:
+            start = max(start, groups[index - 1][-1] + 1)
+        crop = cell[
+            start : min(limit, g[-1] + (12 if preserve_marks else 5)),
+            max(0, cols[0] - 4) : cols[-1] + 5,
+        ]
         yield cv2.cvtColor(crop, cv2.COLOR_GRAY2BGR)
 
 
-def read_cells(gray, xs, bands):
-    cells = []
-    snippets = []
-    for top, bottom in bands:
-        for left, right in itertools.pairwise(xs):
-            parts = list(strips(gray[top + 6 : bottom - 6, left + 5 : right - 5]))
-            cells.append({"box": [left, top, right, bottom], "count": len(parts)})
-            snippets.extend(parts)
+def recognize(cells, snippets):
     predictions = iter(model().text_rec(snippets)[0]) if snippets else iter(())
     for cell in cells:
         pieces = [next(predictions) for _ in range(cell.pop("count"))]
@@ -165,6 +175,42 @@ def read_cells(gray, xs, bands):
         cell["score"] = round(
             min((float(s) for _, s in pieces if np.isfinite(s)), default=0), 3
         )
+
+
+def restores_marks(base, candidate):
+    if not base or len(candidate) <= len(base):
+        return False
+    index = 0
+    for char in candidate:
+        if index < len(base) and char == base[index]:
+            index += 1
+        elif char != "_":
+            return False
+    return index == len(base)
+
+
+def read_cells(gray, xs, bands):
+    cells = []
+    snippets = []
+    items, expanded = [], []
+    for top, bottom in bands:
+        for column, (left, right) in enumerate(itertools.pairwise(xs)):
+            image = gray[top + 6 : bottom - 6, left + 5 : right - 5]
+            parts = list(strips(image))
+            cells.append({"box": [left, top, right, bottom], "count": len(parts)})
+            snippets.extend(parts)
+            if column == 2:
+                wide = list(strips(image, preserve_marks=True))
+                items.append({"count": len(wide)})
+                expanded.extend(wide)
+    recognize(cells, snippets)
+    recognize(items, expanded)
+    for cell, wide in zip(cells[2::9], items, strict=True):
+        cell["expanded"] = wide
+        base = normalize("item", cell["text"])
+        candidate = normalize("item", wide["text"])
+        # Only restore separators automatically when every other character agrees.
+        cell["use_expanded"] = restores_marks(base, candidate)
     return [cells[i : i + 9] for i in range(0, len(cells), 9)]
 
 

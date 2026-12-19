@@ -15,6 +15,14 @@ HEADER = (
 )
 
 
+def initial_value(key, cell):
+    if cell.get("merged"):
+        return ""
+    if key == "item" and cell.get("use_expanded"):
+        return normalize(key, cell["expanded"]["text"])
+    return normalize(key, cell["text"])
+
+
 def draft(original):
     pages = []
     for p in original:
@@ -22,13 +30,7 @@ def draft(original):
         rows = []
         for row in p["rows"]:
             keys = FIELDS.get(kind, [""] * 9)
-            rows.append(
-                [
-                    "" if c.get("merged") else normalize(k, c["text"])
-                    for k, c in zip(keys, row)
-                ]
-                + [""]
-            )
+            rows.append([initial_value(k, c) for k, c in zip(keys, row)] + [""])
         pages.append(
             {
                 "kind": kind,
