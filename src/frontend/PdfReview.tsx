@@ -1,5 +1,6 @@
 import React, { useEffect, useState, type FormEvent } from "react";
 import { request } from "./Session";
+import { ItemSuggestions } from "./ItemSuggestions";
 import "./pdf.css";
 
 type Kind = "unknown" | "invoice" | "packing";
@@ -9,7 +10,14 @@ type Version = {
   revision: number;
   run_id: number | null;
 };
-type Cell = { text: string; score: number; box: number[]; merged?: boolean };
+type Cell = {
+  text: string;
+  score: number;
+  box: number[];
+  merged?: boolean;
+  expanded?: { text: string; score: number };
+  use_expanded?: boolean;
+};
 type Raw = {
   file: number;
   page: number;
@@ -60,7 +68,11 @@ const names: Record<string, string> = {
   total: "Tổng tiền",
 };
 function flagged(c: Cell | undefined, value: string) {
-  return !!c && !c.merged && (!value || c.score < 0.9);
+  return (
+    !!c &&
+    !c.merged &&
+    (!value || c.score < 0.9 || (!!c.expanded && c.text !== c.expanded.text))
+  );
 }
 export function PdfReview({ job, done }: { job: number; done: () => void }) {
   const [versions, setVersions] = useState<Version[]>([]),
@@ -445,9 +457,22 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
                     </div>
                   )}
                   <p>
-                    Ô vàng có độ tin cậy dưới 90% hoặc thiếu giá trị. Bấm vào
-                    trường để phóng to ảnh. Kiểm tra cả mã dài dù điểm cao.
+                    Ô vàng có điểm gốc dưới 90%, thiếu giá trị hoặc hai lượt OCR
+                    khác nhau. Bấm vào trường để phóng to ảnh. Kiểm tra cả mã
+                    dài dù điểm cao.
                   </p>
+                  {cells && columns[2] === "item" && (
+                    <ItemSuggestions
+                      key={index + "-" + row}
+                      cell={cells[2]}
+                      value={page.rows[row][2]}
+                      locked={locked}
+                      apply={(value) => {
+                        setSelected(cells[2]);
+                        update((p) => (p.rows[row][2] = value));
+                      }}
+                    />
+                  )}
                   <div className="editgrid">
                     {[
                       ...columns,

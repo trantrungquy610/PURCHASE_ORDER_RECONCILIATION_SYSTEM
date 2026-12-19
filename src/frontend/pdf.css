@@ -112,3 +112,30 @@
   color: #825313;
   overflow-wrap: anywhere;
 }
+.itemSuggestions {
+  padding: 12px;
+  background: #eef7f7;
+  border-left: 4px solid #24817d;
+  overflow-wrap: anywhere;
+}
+.itemSuggestions summary {
+  cursor: pointer;
+}
+.itemSuggestions code {
+  font-size: 1rem;
+}
+.itemSuggestions del {
+  background: #ffe1da;
+  color: #902d12;
+}
+.itemSuggestions ins {
+  background: #c1f3dc;
+  color: #09533f;
+  font-weight: bold;
+}
+.itemActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 8px;
+}
