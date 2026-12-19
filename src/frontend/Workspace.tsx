@@ -1,0 +1,465 @@
+import React, { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { request } from "./Session";
+
+const states = {
+  DRAFT: "Chưa nhập file",
+  REVIEW: "Cần review",
+  DONE: "Hoàn tất",
+};
+type Job = {
+  id: number;
+  label: string;
+  vendor: string;
+  declared_pos: string[];
+  detected_pos: string[];
+  status: keyof typeof states;
+  run_id: number | null;
+  lines: number;
+  pending: number;
+  processed_at: string | null;
+  created_at: string;
+};
+type Data = { jobs: Job[]; dashboard: Record<string, number> };
+type Page = "home" | "list" | "new" | "detail" | "edit" | "results";
+const date = (s: string) =>
+  new Date(s).toLocaleString("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+const metrics = [
+  ["total", "Tổng bộ chứng từ"],
+  ["processed", "Đã đối chiếu"],
+  ["review", "Bộ cần review"],
+  ["matched", "Dòng khớp"],
+  ["mismatched", "Dòng sai lệch"],
+  ["missing", "Thiếu / không thấy"],
+];
+
+export function Workspace({
+  renderResults,
+}: {
+  renderResults: (id: number) => ReactNode;
+}) {
+  const [data, setData] = useState<Data>(),
+    [page, setPage] = useState<Page>("home");
+  const [id, setId] = useState<number>(),
+    [query, setQuery] = useState(""),
+    [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [separate, setSeparate] = useState(false);
+  const job = data?.jobs.find((j) => j.id === id);
+  function go(next: Page, target?: number) {
+    setPage(next);
+    setId(target);
+    setError("");
+    setSeparate(false);
+    window.scrollTo(0, 0);
+  }
+  async function task(fn: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await fn();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function refresh() {
+    setData(await request("/jobs"));
+  }
+  useEffect(() => {
+    void task(refresh);
+  }, []);
+  function navigate(next: Page, target?: number) {
+    go(next, target);
+    if (next !== "results") void task(refresh);
+  }
+  function listJobs(filter = "") {
+    setQuery("");
+    setStatus(filter);
+    navigate("list");
+  }
+  function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    const body = {
+      label: f.get("label"),
+      vendor: f.get("vendor"),
+      declared_pos: String(f.get("pos"))
+        .split(/[,;\n]/)
+        .map((p) => p.trim())
+        .filter(Boolean),
+    };
+    void task(async () => {
+      const saved = await request(job ? "/jobs/" + job.id : "/jobs", {
+        method: job ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      await refresh();
+      go("detail", saved.id);
+    });
+  }
+  function upload(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!job) return;
+    const f = new FormData(e.currentTarget);
+    f.set("job_id", String(job.id));
+    f.set("label", job.label);
+    void task(async () => {
+      await request("/runs", { method: "POST", body: f });
+      await refresh();
+      go("results", job.id);
+    });
+  }
+  const d = data?.dashboard ?? {};
+  const list = page === "list",
+    home = page === "home";
+  const visible = home
+    ? (data?.jobs.slice(0, 5) ?? [])
+    : (data?.jobs ?? []).filter(
+        (j) =>
+          (!status ||
+            status === j.status ||
+            (status === "PROCESSED" && j.run_id)) &&
+          [j.label, j.vendor, ...j.declared_pos, ...j.detected_pos].some((x) =>
+            x.toLowerCase().includes(query.trim().toLowerCase()),
+          ),
+      );
+  return (
+    <>
+      <nav className="tabs" aria-label="Điều hướng chính">
+        <button
+          disabled={busy}
+          aria-current={home ? "page" : undefined}
+          onClick={() => navigate("home")}
+        >
+          Tổng quan
+        </button>
+        <button
+          disabled={busy}
+          aria-current={!home ? "page" : undefined}
+          onClick={() => listJobs()}
+        >
+          Bộ chứng từ
+        </button>
+        {job && (
+          <button disabled={busy} onClick={() => navigate("detail", job.id)}>
+            › &nbsp;{job.label}
+          </button>
+        )}
+      </nav>
+      {page === "results" && job ? (
+        renderResults(job.id)
+      ) : (
+        <main className="workspace">
+          {error && <p role="alert">{error}</p>}
+          {busy && <p role="status">Đang xử lý dữ liệu…</p>}
+          {(home || list) && (
+            <>
+              <div className="bar">
+                <h1>{home ? "Tổng quan đối chiếu" : "Bộ chứng từ"}</h1>
+                <button
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() => void task(refresh)}
+                >
+                  Làm mới
+                </button>
+                <button disabled={busy} onClick={() => go("new")}>
+                  + Tạo bộ chứng từ
+                </button>
+              </div>
+              {data && home && (
+                <>
+                  <p>
+                    Chỉ tính phiên bản mới nhất của mỗi bộ. Bộ đã đối chiếu có
+                    thể vẫn cần review.
+                  </p>
+                  <div className="kpis">
+                    {metrics.map(([key, title], i) => (
+                      <div key={key}>
+                        <span>{title}</span>
+                        <strong>{d[key].toLocaleString("vi-VN")}</strong>
+                        {i < 3 && (
+                          <button
+                            className="link"
+                            onClick={() =>
+                              listJobs(["", "PROCESSED", "REVIEW"][i])
+                            }
+                          >
+                            Xem danh sách →
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <section>
+                    <div className="bar">
+                      <h2>Kết quả theo dòng</h2>
+                      <b>{d.lines} dòng Invoice</b>
+                    </div>
+                    <div className="track">
+                      {["matched", "mismatched", "missing", "uncertain"].map(
+                        (k) => (
+                          <i
+                            key={k}
+                            className={k}
+                            style={{
+                              width: (100 * d[k]) / (d.lines || 1) + "%",
+                            }}
+                          />
+                        ),
+                      )}
+                    </div>
+                    <div className="legend">
+                      {[
+                        ["matched", "Khớp"],
+                        ["mismatched", "Sai lệch"],
+                        ["missing", "Thiếu / không thấy"],
+                        ["uncertain", "Cần xem"],
+                      ].map(([k, t]) => (
+                        <span key={k}>
+                          <i className={k} />
+                          {t} · {d[k]}
+                        </span>
+                      ))}
+                    </div>
+                  </section>
+                </>
+              )}
+              {data && (
+                <section>
+                  <div className="bar">
+                    {home ? (
+                      <>
+                        <h2>Bộ gần đây</h2>
+                        <button className="link" onClick={() => listJobs()}>
+                          Xem tất cả →
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <input
+                          type="search"
+                          aria-label="Tìm bộ"
+                          placeholder="Mã bộ, nhà cung cấp, PO"
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                        />
+                        <select
+                          aria-label="Lọc trạng thái"
+                          value={status}
+                          onChange={(e) => setStatus(e.target.value)}
+                        >
+                          <option value="">Mọi trạng thái</option>
+                          <option value="PROCESSED">Đã đối chiếu</option>
+                          {Object.entries(states).map(([k, t]) => (
+                            <option key={k} value={k}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                        <small>{visible.length} bộ</small>
+                      </>
+                    )}
+                  </div>
+                  <div className="scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          {[
+                            "Mã bộ",
+                            "Nhà cung cấp",
+                            "PO",
+                            "Dòng",
+                            "Trạng thái",
+                            "Lần nhập / tạo",
+                            "",
+                          ].map((t) => (
+                            <th key={t}>{t}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visible.map((j) => (
+                          <tr key={j.id} onClick={() => go("detail", j.id)}>
+                            <td>
+                              <button className="link">{j.label}</button>
+                            </td>
+                            <td>{j.vendor || "—"}</td>
+                            <td className="poCell">
+                              {(j.detected_pos.length
+                                ? j.detected_pos
+                                : j.declared_pos
+                              ).join(", ") || "—"}
+                            </td>
+                            <td>{j.lines}</td>
+                            <td>
+                              <span className={j.status}>
+                                {states[j.status]}
+                              </span>
+                            </td>
+                            <td>{date(j.processed_at ?? j.created_at)}</td>
+                            <td>
+                              {j.run_id && (
+                                <button
+                                  className="link"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    go("results", j.id);
+                                  }}
+                                >
+                                  Đối chiếu →
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {!visible.length && (
+                    <p>
+                      {data.jobs.length
+                        ? "Không có bộ phù hợp."
+                        : "Chưa có bộ chứng từ. Chọn Tạo bộ chứng từ để bắt đầu."}
+                    </p>
+                  )}
+                </section>
+              )}
+            </>
+          )}
+
+          {(page === "new" || page === "edit") && (
+            <form className="metadata" onSubmit={save}>
+              <h1>{job ? "Sửa thông tin bộ" : "Tạo bộ chứng từ"}</h1>
+              <p>
+                PO khai báo dùng để tìm kiếm và kiểm tra thông tin. Đối chiếu sử
+                dụng từng dòng Invoice.
+              </p>
+              <label>
+                Mã bộ
+                <input
+                  required
+                  maxLength={80}
+                  name="label"
+                  defaultValue={job?.label}
+                />
+              </label>
+              <label>
+                Nhà cung cấp
+                <input
+                  name="vendor"
+                  maxLength={200}
+                  defaultValue={job?.vendor}
+                />
+              </label>
+              <label>
+                PO khai báo (tùy chọn)
+                <input
+                  name="pos"
+                  placeholder="Phân cách nhiều PO bằng dấu phẩy"
+                  defaultValue={job?.declared_pos.join(", ")}
+                />
+              </label>
+              <div className="bar">
+                <button disabled={busy}>
+                  {job ? "Lưu thông tin" : "Tạo bộ"}
+                </button>
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() => go(job ? "detail" : "list", job?.id)}
+                >
+                  Hủy
+                </button>
+              </div>
+            </form>
+          )}
+          {page === "detail" && job && (
+            <>
+              <div className="bar">
+                <h1>{job.label}</h1>
+                <button
+                  disabled={busy}
+                  className="quiet"
+                  onClick={() => go("edit", job.id)}
+                >
+                  Sửa thông tin
+                </button>
+                {job.run_id && (
+                  <button disabled={busy} onClick={() => go("results", job.id)}>
+                    Mở đối chiếu →
+                  </button>
+                )}
+              </div>
+              <section>
+                <div className="bar">
+                  <h2>{job.vendor || "Chưa nhập nhà cung cấp"}</h2>
+                  <b>{states[job.status]}</b>
+                </div>
+                <p>PO khai báo · {job.declared_pos.join(", ") || "—"}</p>
+                <p>PO từ Invoice · {job.detected_pos.join(", ") || "—"}</p>
+                {!!job.run_id &&
+                  !!job.declared_pos.length &&
+                  [...new Set([...job.declared_pos, ...job.detected_pos])].some(
+                    (p) =>
+                      !job.declared_pos.includes(p) ||
+                      !job.detected_pos.includes(p),
+                  ) && (
+                    <p className="REVIEW">
+                      Danh sách PO khai báo khác Invoice. Kiểm tra trước khi xác
+                      nhận.
+                    </p>
+                  )}
+                <p>
+                  {job.lines} dòng · {job.pending} dòng ngoại lệ chưa xác nhận ·
+                  Tạo lúc {date(job.created_at)}
+                </p>
+              </section>
+              <form onSubmit={upload}>
+                <h2>
+                  {job.run_id ? "Nhập phiên bản mới" : "Tải chứng từ Excel"}
+                </h2>
+                <p>
+                  Chọn các file XLSX, tối đa 16 MB mỗi file. Các phiên bản trước
+                  được giữ nguyên.
+                </p>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={separate}
+                    onChange={(e) => setSeparate(e.target.checked)}
+                  />{" "}
+                  Invoice và Packing List ở hai file riêng
+                </label>
+                <div className="files" key={String(separate)}>
+                  {[
+                    [
+                      "documents",
+                      separate ? "Invoice" : "Invoice + Packing List",
+                    ],
+                    ...(separate ? [["packing", "Packing List"]] : []),
+                    ["d365", "D365 Open PO"],
+                    ["ecus", "ECUS Master"],
+                  ].map(([k, title]) => (
+                    <label key={k}>
+                      {title}
+                      <input required type="file" name={k} accept=".xlsx" />
+                    </label>
+                  ))}
+                </div>
+                <button disabled={busy}>Nhập và đối chiếu</button>
+              </form>
+            </>
+          )}
+        </main>
+      )}
+    </>
+  );
+}

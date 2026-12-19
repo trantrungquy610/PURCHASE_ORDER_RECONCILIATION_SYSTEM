@@ -1,4 +1,5 @@
-import { useEffect, useState, FormEvent } from "react";
+import { Workspace } from "./Workspace";
+import React, { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { Editor } from "./Editor";
@@ -98,17 +99,16 @@ const names: Record<string, string> = {
 };
 const confirmed = (r: Row) => r.history.at(-1)?.decision === "CONFIRM";
 async function api(url: string, init?: RequestInit) {
-  return request("/runs"+url, init);
+  return request("/runs" + url, init);
 }
-function App() {
+function App({ jobId }: { jobId: number }) {
   const [runs, setRuns] = useState<Run[]>([]),
     [report, setReport] = useState<Report>();
   const [filter, setFilter] = useState(""),
     [query, setQuery] = useState(""),
     [current, setCurrent] = useState<Row>();
   const [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [upload, setUpload] = useState(false);
+    [error, setError] = useState("");
   const run = runs.find((r) => r.id === report?.id);
   const latest = runs.find((r) => r.job_id === run?.job_id)?.id === report?.id;
   const revision = report?.manifest.revision;
@@ -124,25 +124,16 @@ function App() {
     }
   }
   async function load(id?: number) {
-    const all: Run[] = await api("");
+    const all: Run[] = (await api("")).filter((r: Run) => r.job_id === jobId);
     setRuns(all);
     setCurrent(undefined);
     setFilter("");
     setQuery("");
     if (all.length) setReport(await api("/" + (id ?? all[0].id)));
-    setUpload(!all.length);
   }
   useEffect(() => {
     void task(() => load());
   }, []);
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const body = new FormData(e.currentTarget);
-    void task(async () => {
-      const saved = await api("", { method: "POST", body });
-      await load(saved.id);
-    });
-  }
   function review(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!current || !report) return;
@@ -181,7 +172,7 @@ function App() {
         body: JSON.stringify(body),
       });
       const next: Report = await api("/" + saved.id);
-      setRuns(await api(""));
+      setRuns((await api("")).filter((r: Run) => r.job_id === jobId));
       setReport(next);
       setFilter("");
       setQuery("");
@@ -226,53 +217,11 @@ function App() {
                   </option>
                 ))}
               </select>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setUpload(!upload);
-                  setCurrent(undefined);
-                }}
-              >
-                {upload ? "Đóng" : "+ Nhập Excel"}
-              </button>
             </>
           )}
         </div>
         {error && <p role="alert">{error}</p>}
         {busy && <p role="status">Đang xử lý dữ liệu…</p>}
-        {upload && (
-          <form onSubmit={submit}>
-            <h2>Nhập bộ chứng từ</h2>
-            <p>
-              Chọn ba tệp XLSX trên máy. Giữ nguyên giá trị công thức đã lưu
-              trong Excel.
-            </p>
-            <div className="files">
-              <label>
-                Mã bộ
-                <input
-                  required
-                  name="label"
-                  maxLength={80}
-                  defaultValue={run?.label}
-                />
-              </label>
-              {(["documents", "d365", "ecus"] as const).map((id, i) => (
-                <label key={id}>
-                  {["Invoice + Packing List", "D365 Open PO", "ECUS Master"][i]}
-                  <input required type="file" accept=".xlsx" name={id} />
-                </label>
-              ))}
-            </div>
-            {run && (
-              <label>
-                <input type="checkbox" name="job_id" value={run.job_id} /> Thêm
-                phiên bản cho bộ hiện tại, giữ nguyên mã bộ
-              </label>
-            )}
-            <button disabled={busy}>Nhập và đối chiếu</button>
-          </form>
-        )}
         {report && (
           <>
             {revision && (
@@ -521,4 +470,8 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<Session><App /></Session>);
+createRoot(document.getElementById("root")!).render(
+  <Session>
+    <Workspace renderResults={(id) => <App key={id} jobId={id} />} />
+  </Session>,
+);
