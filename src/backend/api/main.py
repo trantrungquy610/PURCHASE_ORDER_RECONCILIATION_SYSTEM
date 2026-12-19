@@ -26,6 +26,7 @@ from ..extraction.excel import extract, numeric
 from ..reconciliation.adjustments import apply_factor, edit_rows
 from ..reconciliation.engine import reconcile
 from .auth import auth, require_user
+from .jobs import Job, dashboard, write_job
 
 app = FastAPI(title="SPOX Excel", version="2.0", docs_url=None, redoc_url=None)
 logger = logging.getLogger(__name__)
@@ -122,6 +123,27 @@ def save(db, job, manifest, tables, candidates, results, warnings):
     return run
 
 
+@protected.get("/api/jobs")
+def list_jobs():
+    with connect() as db:
+        rows = db.execute(
+            "SELECT * FROM job_summary ORDER BY coalesce(processed_at,created_at) DESC,id DESC"
+        ).fetchall()
+    return {"jobs": rows, "dashboard": dashboard(rows)}
+
+
+@protected.post("/api/jobs", status_code=201)
+def create_job(body: Job):
+    with connect() as db:
+        return write_job(db, body)
+
+
+@protected.put("/api/jobs/{job_id}")
+def update_job(job_id: int, body: Job):
+    with connect() as db:
+        return write_job(db, body, job_id)
+
+
 @protected.post("/api/runs", status_code=201)
 def create_run(
     documents: UploadFile,
@@ -129,15 +151,19 @@ def create_run(
     ecus: UploadFile,
     label: str = Form(max_length=80),
     job_id: int | None = Form(None),
+    packing: UploadFile | None = None,
 ):
     if not label.strip():
         raise HTTPException(422, "Cần mã bộ chứng từ.")
     tables, manifest = {}, {}
-    for role, upload, kinds in (
-        ("documents", documents, ["invoice", "packing"]),
+    inputs = [
+        ("documents", documents, ["invoice"] if packing else ["invoice", "packing"]),
         ("d365", d365, ["d365"]),
         ("ecus", ecus, ["ecus"]),
-    ):
+    ]
+    if packing:
+        inputs.insert(1, ("packing", packing, ["packing"]))
+    for role, upload, kinds in inputs:
         blob = upload.file.read(16_000_001)
         if len(blob) > 16_000_000:
             raise HTTPException(413, "Giới hạn 16 MB mỗi file.")
@@ -156,13 +182,17 @@ def create_run(
             raise HTTPException(
                 422, f"{role} • Kiểm tra định dạng XLSX, tiêu đề, khóa và cột số."
             ) from None
+        if role == "packing":
+            offset = len(manifest["documents"]["sheets"])
+            for source in rows["packing"]:
+                source["file_sheet"] = source["sheet"]
+                source["sheet"] += offset
+            manifest[role]["sheet_offset"] = offset
         tables.update(rows)
     candidates, results, warnings = reconcile(tables)
     with connect() as db:
         if job_id is None:
-            job_id = db.execute(
-                "INSERT INTO jobs(label) VALUES (%s) RETURNING id", (label.strip(),)
-            ).fetchone()["id"]
+            job_id = write_job(db, Job(label=label))["id"]
         elif not db.execute(
             "SELECT id FROM jobs WHERE id=%s AND label=%s FOR UPDATE",
             (job_id, label.strip()),
