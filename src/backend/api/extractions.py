@@ -120,7 +120,17 @@ def routes(connect, save):
         with connect() as db:
             return write_label(db, identifier, body, request.state.actor)
 
-    @router.get("/extractions/{identifier}/pages/{page}")
+    @router.get(
+        "/extractions/{identifier}/pages/{page}",
+        response_class=Response,
+        responses={
+            200: {
+                "content": {
+                    "image/jpeg": {"schema": {"type": "string", "format": "binary"}}
+                }
+            }
+        },
+    )
     def image(identifier: int, page: int):
         with connect() as db:
             row = db.execute(

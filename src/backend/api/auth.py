@@ -5,12 +5,15 @@ import secrets
 from collections import deque
 from threading import Lock
 from time import monotonic
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.security import APIKeyCookie
 from pydantic import BaseModel, SecretStr
 
 auth = APIRouter(prefix="/api/session")
 COOKIE = "spox_session"
+session_cookie = APIKeyCookie(name=COOKIE, auto_error=False)
 USER = "admin"
 TTL = 8 * 3600
 _sessions: dict[str, float] = {}
@@ -23,8 +26,10 @@ class Credentials(BaseModel):
     password: SecretStr
 
 
-def require_user(request: Request):
-    token = request.cookies.get(COOKIE, "")
+def require_user(
+    request: Request, token: Annotated[str | None, Depends(session_cookie)] = None
+):
+    token = token or request.cookies.get(COOKIE, "")
     with _lock:
         if _sessions.get(token, 0) <= monotonic():
             _sessions.pop(token, None)
@@ -65,8 +70,8 @@ def login(body: Credentials, request: Request, response: Response):
 
 
 @auth.get("")
-def session(request: Request):
-    return {"username": require_user(request)}
+def session(user: Annotated[str, Depends(require_user)]):
+    return {"username": user}
 
 
 @auth.delete("", status_code=204)

@@ -18,7 +18,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ]
       },
       "post": {
         "summary": "Login",
@@ -77,7 +82,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ]
       },
       "post": {
         "summary": "Create Job",
@@ -111,13 +121,23 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ]
       }
     },
     "/api/jobs/{job_id}": {
       "put": {
         "summary": "Update Job",
         "operationId": "update_job_api_jobs__job_id__put",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "job_id",
@@ -174,7 +194,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ]
       },
       "post": {
         "summary": "Create Run",
@@ -208,6 +233,64 @@
               }
             }
           }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ]
+      }
+    },
+    "/api/runs/{run}/lookup": {
+      "post": {
+        "summary": "Lookup Order",
+        "description": "Tra toàn bộ Line của một PO trong phiên bản đã lưu, kể cả Line chưa ghép.",
+        "operationId": "lookup_order_api_runs__run__lookup_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Run"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseOrder"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -215,6 +298,11 @@
       "get": {
         "summary": "Detail",
         "operationId": "detail_api_runs__run__get",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "run",
@@ -252,6 +340,11 @@
       "post": {
         "summary": "Rerun",
         "operationId": "rerun_api_runs__run__rerun_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "run",
@@ -299,6 +392,11 @@
       "post": {
         "summary": "Review",
         "operationId": "review_api_runs__run__rows__sheet___row__reviews_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "run",
@@ -364,6 +462,11 @@
       "get": {
         "summary": "Versions",
         "operationId": "versions_api_jobs__job__extractions_get",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "job",
@@ -399,6 +502,11 @@
       "post": {
         "summary": "Scan",
         "operationId": "scan_api_jobs__job__extractions_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "job",
@@ -446,6 +554,11 @@
       "get": {
         "summary": "Detail",
         "operationId": "detail_api_extractions__identifier__get",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "identifier",
@@ -481,6 +594,11 @@
       "put": {
         "summary": "Edit",
         "operationId": "edit_api_extractions__identifier__put",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "identifier",
@@ -524,10 +642,67 @@
         }
       }
     },
+    "/api/extractions/{identifier}/labels": {
+      "put": {
+        "summary": "Label",
+        "operationId": "label_api_extractions__identifier__labels_put",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Identifier"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Label"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/extractions/{identifier}/pages/{page}": {
       "get": {
         "summary": "Image",
         "operationId": "image_api_extractions__identifier__pages__page__get",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "identifier",
@@ -548,6 +723,61 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/extractions/{identifier}/preview": {
+      "post": {
+        "summary": "Preview",
+        "operationId": "preview_api_extractions__identifier__preview_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "identifier",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Identifier"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_api_extractions__identifier__preview_post"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -574,6 +804,11 @@
       "post": {
         "summary": "Confirm",
         "operationId": "confirm_api_extractions__identifier__confirm_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
         "parameters": [
           {
             "name": "identifier",
@@ -711,6 +946,34 @@
           "label"
         ],
         "title": "Body_create_run_api_runs_post"
+      },
+      "Body_preview_api_extractions__identifier__preview_post": {
+        "properties": {
+          "d365": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "D365"
+          },
+          "ecus": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "Ecus"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "d365",
+          "ecus",
+          "revision"
+        ],
+        "title": "Body_preview_api_extractions__identifier__preview_post"
       },
       "Body_scan_api_jobs__job__extractions_post": {
         "properties": {
@@ -895,6 +1158,46 @@
         ],
         "title": "Job"
       },
+      "Label": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Row"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          },
+          "item": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page",
+          "row",
+          "version",
+          "item"
+        ],
+        "title": "Label"
+      },
       "Page": {
         "properties": {
           "kind": {
@@ -934,6 +1237,22 @@
           "rows"
         ],
         "title": "Page"
+      },
+      "PurchaseOrder": {
+        "properties": {
+          "po": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Po"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "po"
+        ],
+        "title": "PurchaseOrder"
       },
       "Rerun": {
         "properties": {
@@ -1065,6 +1384,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "spox_session"
       }
     }
   }
