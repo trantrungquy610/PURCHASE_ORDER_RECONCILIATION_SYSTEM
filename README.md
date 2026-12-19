@@ -1,0 +1,86 @@
+# SPOX · Đối chiếu Purchase Order
+
+Đề tài 02 · Bản Excel v1 chạy cục bộ với React, FastAPI và PostgreSQL 17. Nhập ba workbook, đối chiếu theo PO và Line, xem chứng cứ và lưu lịch sử review. Chưa có đăng nhập, dashboard, chỉnh sửa trường trích xuất hoặc OCR trong web. RapidOCR hiện chỉ chạy trong khảo sát.
+
+## Chạy demo trên Windows
+
+Bật Docker Desktop ở chế độ Linux containers. Tại thư mục gốc, dùng PowerShell với Python 3.12.
+
+```powershell
+python tools/init_env.py
+docker compose up -d --build --wait
+```
+
+Mở [SPOX](http://127.0.0.1:8135). Khi khởi tạo volume trống, PostgreSQL tự chạy [migration 001](migrations/001_excel.sql). Giữ nguyên mật khẩu trong `.env` cho các lần sau. Không chia sẻ file này. Dùng `docker compose stop` để dừng mà vẫn giữ dữ liệu. Không xóa volume nếu cần lịch sử.
+
+1. Nếu đã có lần chạy, chọn lần đó ở đầu trang. Để nhập mới, chọn **Nhập Excel**, nhập mã bộ rồi chọn workbook Invoice + PL, D365 và ECUS. Không chọn bảng phụ hoặc tờ khai.
+2. Chọn **Nhập và đối chiếu** một lần rồi đợi. Lọc **Không tìm thấy** và mở dòng để xem khóa nào thiếu. So sánh với một dòng **Cần xem**. Mở phần nguồn để kiểm tra công thức và các ứng viên.
+3. Nhập tên và lý do để xác nhận hoặc mở lại. Khi đổi dữ liệu, chọn thêm phiên bản và giữ nguyên mã bộ. Trình duyệt chỉ truy cập qua loopback. Không đưa bản demo chưa có đăng nhập lên mạng dùng chung.
+
+[Kiến trúc và ERD](docs/Kien%20truc.md) · [Mapping, thuật toán và API](docs/Excel%20v1.md) · [OpenAPI](docs/openapi.json)
+
+## Kiểm thử và nhập qua CLI
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt httpx
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Nếu cần tạo thêm một bộ qua API, chạy `.\.venv\Scripts\python.exe tools/import_excel.py assignment/original/265215`. Lệnh tạo bản ghi mới mỗi lần gọi. Để kiểm tra riêng frontend trên Node.js 22.20, chạy `npm ci` rồi `npm run build`.
+
+## Khảo sát nguồn và OCR
+
+Xem [AGENTS.md](AGENTS.md) để biết quy ước phát triển. Báo cáo nội bộ `docs/Khao sat du lieu.md` được Git bỏ qua. Khi có bộ gốc trên máy, có thể chạy lại thống kê bằng PowerShell.
+
+```powershell
+python -m venv .venv-profile
+.\.venv-profile\Scripts\python.exe -m pip install -r tools/requirements-profile.txt
+.\.venv-profile\Scripts\python.exe tools/profile_inputs.py
+```
+
+## Bắt đầu trên Windows
+
+Mở PowerShell tại thư mục chứa README. Máy hiện tại đã cài Graphify trong `.venv-graphify`. Chạy lần lượt để kiểm thử, cập nhật đồ thị và tra cứu hàm.
+
+```powershell
+python -m unittest discover -s tests -v
+python tools/graph.py
+python tools/graph.py select_candidate
+```
+
+Trên máy mới, cài Python 3.12 rồi chuẩn bị môi trường trước khi chạy các lệnh trên.
+
+```powershell
+python -m venv .venv-graphify
+.\.venv-graphify\Scripts\python.exe -m pip install -r tools/requirements-graphify.txt
+winget install --id Obsidian.Obsidian --exact --source winget --scope user
+```
+
+Trong Obsidian chọn **Open folder as vault** → **Open** → thư mục `docs`. Mở [00 - Bat dau](docs/00%20-%20Bat%20dau.md) hoặc đọc [hướng dẫn hai công cụ](docs/Cong%20cu.md).
+
+## Cấu trúc dự án
+
+```text
+assignment/original/          Tài liệu gốc, chỉ đọc, bỏ qua trong Git
+src/
+  frontend/                   React + TypeScript + CSS
+  backend/
+    api/                      FastAPI, phiên bản và review
+    extraction/               Phân loại, OCR và đọc bảng
+    mapping/                  Nhập D365, ECUS và chuẩn hóa
+    reconciliation/           Chọn dòng, so sánh, giải thích kết quả
+  graphify-out/               Đồ thị sinh tự động, bỏ qua trong Git
+migrations/                   Phiên bản schema PostgreSQL
+tests/                        Kiểm thử quy tắc nghiệp vụ
+tools/                        Graphify CLI và script tạo đồ thị
+docs/                         Vault Obsidian, thiết kế và kế hoạch
+```
+
+Giữ file gốc ngoài `src/`. Ứng dụng lưu dữ liệu đã đọc và công thức theo cột trong volume PostgreSQL, không lưu lại toàn bộ file upload.
+
+## Quản lý bài làm
+
+- Dùng Git và commit theo từng phần chạy được. Nếu chưa có repo, chạy `git init` rồi `git status --short --ignored` để kiểm tra trước khi thêm file. Không đẩy dữ liệu, bản trích xuất, đồ thị hoặc khóa API lên remote.
+- Đề bài yêu cầu dữ liệu thật khi demo. Các mã trong unit test chỉ dùng để kiểm tra logic. Giữ nguyên file nguồn, tránh dịch vụ AI bên ngoài khi chưa có phép. Kiểm tra quyền đồng bộ vì thư mục nằm trong OneDrive.
+- Công cụ AI đã dùng gồm OpenAI Codex để thiết kế, viết mã, tài liệu và kiểm thử, RapidOCR để khảo sát PDF cục bộ. Graphify chạy phân tích cú pháp cục bộ.
