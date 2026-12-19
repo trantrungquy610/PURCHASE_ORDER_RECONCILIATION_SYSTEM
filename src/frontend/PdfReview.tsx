@@ -11,6 +11,7 @@ type Version = {
   run_id: number | null;
 };
 type Cell = {
+  refined?: string;
   text: string;
   score: number;
   box: number[];
@@ -71,7 +72,10 @@ function flagged(c: Cell | undefined, value: string) {
   return (
     !!c &&
     !c.merged &&
-    (!value || c.score < 0.9 || (!!c.expanded && c.text !== c.expanded.text))
+    (!value ||
+      !!c.refined ||
+      c.score < 0.9 ||
+      (!!c.expanded && c.text !== c.expanded.text))
   );
 }
 export function PdfReview({ job, done }: { job: number; done: () => void }) {
@@ -243,6 +247,14 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
           onChange={(e) => onValue(e.target.value)}
         />
         {c && <span>OCR · {c.text || "—"}</span>}
+        {c?.refined && (
+          <span>
+            Nháp · {c.refined} ·{" "}
+            {k === "po"
+              ? "Đọc lại cùng ô, trùng PO thường gặp. Kiểm tra PO gần giống."
+              : "Hai vùng màu cùng kết quả, khớp SL × giá."}
+          </span>
+        )}
       </label>
     );
   }
@@ -457,7 +469,7 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
                     </div>
                   )}
                   <p>
-                    Ô vàng có điểm gốc dưới 90%, thiếu giá trị hoặc hai lượt OCR
+                    Ô vàng có điểm gốc dưới 90%, thiếu giá trị hoặc các lượt OCR
                     khác nhau. Bấm vào trường để phóng to ảnh. Kiểm tra cả mã
                     dài dù điểm cao.
                   </p>

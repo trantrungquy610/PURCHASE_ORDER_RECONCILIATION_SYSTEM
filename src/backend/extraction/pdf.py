@@ -2,6 +2,8 @@
 
 import itertools
 import re
+from collections import Counter
+from decimal import Decimal, localcontext
 from functools import lru_cache
 from hashlib import sha256
 from threading import Lock
@@ -75,7 +77,7 @@ def normalize(key, text):
     return value
 
 
-def render(page):
+def render(page, with_color=False):
     scale = WIDTH / page.rect.width
     if not 0.7 < page.rect.height / page.rect.width < 2:
         raise ValueError("Unsupported page shape")
@@ -97,12 +99,14 @@ def render(page):
         ]
     )
     angle = float(np.median(slopes)) if slopes else 0
-    return cv2.warpAffine(
-        im,
-        cv2.getRotationMatrix2D((pix.width / 2, pix.height / 2), angle, 1),
-        (pix.width, pix.height),
-        borderValue=255,
-    )
+    matrix = cv2.getRotationMatrix2D((pix.width / 2, pix.height / 2), angle, 1)
+    size = (pix.width, pix.height)
+    gray = cv2.warpAffine(im, matrix, size, borderValue=255)
+    if not with_color:
+        return gray
+    rgb = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csRGB)
+    image = np.frombuffer(rgb.samples, np.uint8).reshape(rgb.height, rgb.width, 3)
+    return gray, cv2.warpAffine(image, matrix, size, borderValue=(255,) * 3)
 
 
 def grid(gray):
@@ -214,6 +218,66 @@ def read_cells(gray, xs, bands):
     return [cells[i : i + 9] for i in range(0, len(cells), 9)]
 
 
+def reread(rows, gray, rgb):
+    readings, images = [], []
+    for row in rows:
+        for index in (1, 8):
+            cell = row[index]
+            x, y, right, bottom = cell["box"]
+            area = np.s_[y + 6 : bottom - 6, x + 5 : right - 5]
+            color = rgb[area]
+            variants = {"red": color[:, :, 0], "max": color.max(axis=2)}
+            if index == 1:
+                variants["blue"] = color[:, :, 2]
+                variants.update({f"pad{n}": gray[area] for n in (1, 2, 3)})
+            cell["reads"] = {}
+            for name, image in variants.items():
+                parts = list(strips(image))
+                if name.startswith("pad"):
+                    n = int(name[-1])
+                    parts = [
+                        cv2.copyMakeBorder(p, n, n, 2 * n, 2 * n, 0, value=(255,) * 3)
+                        for p in parts
+                    ]
+                reading = {"count": len(parts)}
+                cell["reads"][name] = reading
+                readings.append(reading)
+                images.extend(parts)
+    recognize(readings, images)
+
+
+def refine_invoice(rows):
+    # Count only first-pass readings, never propagate a repaired PO.
+    counts = Counter(normalize("po", r[1]["text"]) for r in rows)
+    for row in rows:
+        po = row[1]
+        base = normalize("po", po["text"])
+        alternatives = {normalize("po", r["text"]) for r in po["reads"].values()}
+        supported = [
+            s
+            for s in alternatives
+            if base
+            and len(s) == len(base)
+            and sum(a != b for a, b in zip(base, s)) == 1
+            and counts[s] >= max(3, counts[base] * 4)
+        ]
+        if len(supported) == 1:
+            po["refined"] = supported[0]
+        amount = row[8]
+        numbers = {normalize("amount", r["text"]) for r in amount["reads"].values()}
+        qty = normalize("qty", row[6]["text"])
+        price = normalize("price", row[7]["text"])
+        if qty and price and len(numbers) == 1 and "" not in numbers:
+            candidate = numbers.pop()
+            original = normalize("amount", amount["text"])
+            with localcontext() as ctx:
+                ctx.prec = 64
+                if Decimal(candidate) == Decimal(qty) * Decimal(price) and (
+                    not original or Decimal(original) != Decimal(candidate)
+                ):
+                    amount["refined"] = candidate
+
+
 def tokens(gray, offset=0):
     result, _ = model()(gray)
     return [
@@ -300,7 +364,7 @@ def read_document(blob):
         if doc.needs_pass or not 1 <= len(doc) <= 6:
             raise ValueError("Unsupported document")
         for page in doc:
-            gray = render(page)
+            gray, rgb = render(page, with_color=True)
             xs, ys = grid(gray)
             words = tokens(
                 gray[: ys[1] if ys and ys[0] > gray.shape[0] * 0.18 else 440]
@@ -336,6 +400,8 @@ def read_document(blob):
             )
             bands = [(a, b) for a, b in zip(ys[skip:], ys[skip + 1 :]) if b - a > 65]
             rows = read_cells(gray, xs, bands)
+            if kind == "invoice":
+                reread(rows, gray, rgb)
             fields = header(words)
             if kind == "packing" and ys:
                 # A blank separator across the last two columns indicates merged groups.
@@ -399,4 +465,5 @@ def read_document(blob):
                     [cv2.IMWRITE_JPEG_QUALITY, 87],
                 )[1].tobytes()
             )
+    refine_invoice([row for p in pages if p["kind"] == "invoice" for row in p["rows"]])
     return {"sha256": sha256(blob).hexdigest(), "pages": pages}, previews

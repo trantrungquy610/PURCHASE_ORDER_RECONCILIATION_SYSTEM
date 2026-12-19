@@ -18,6 +18,8 @@ HEADER = (
 def initial_value(key, cell):
     if cell.get("merged"):
         return ""
+    if key in ("po", "amount") and cell.get("refined"):
+        return cell["refined"]
     if key == "item" and cell.get("use_expanded"):
         return normalize(key, cell["expanded"]["text"])
     return normalize(key, cell["text"])
