@@ -2,6 +2,7 @@ import React, { useEffect, useState, type FormEvent } from "react";
 import { request } from "./Session";
 import { ItemSuggestions } from "./ItemSuggestions";
 import "./pdf.css";
+import { PdfSummary, type Preview } from "./PdfSummary";
 import { LabelReview, type Assessment, ScoresView } from "./LabelReview";
 
 type Kind = "unknown" | "invoice" | "packing";
@@ -91,6 +92,8 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
     [selected, setSelected] = useState<Cell>(),
     [note, setNote] = useState("");
   const [scan, setScan] = useState(false);
+  const [preview, setPreview] = useState<Preview>();
+  const [criterion, setCriterion] = useState("");
   const [labeling, setLabeling] = useState(false);
   const dirty =
     !!record && JSON.stringify(record.working) !== JSON.stringify(pages);
@@ -120,6 +123,7 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
     }
     const next: Draft = await request("/extractions/" + (id ?? list[0].id));
     setRecord(next);
+    setPreview(undefined);
     setPages(next.working);
     setNote("");
     setScan(false);
@@ -220,6 +224,7 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
       ? [cells[0].box[0], cells[0].box[1], cells[8].box[2], cells[0].box[3]]
       : undefined);
   function update(change: (next: Page) => void) {
+    setPreview(undefined);
     const next = structuredClone(page);
     change(next);
     setPages(pages.map((p, i) => (i === index ? next : p)));
@@ -281,7 +286,10 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
               <button
                 className="quiet"
                 disabled={!!busy || dirty}
-                onClick={() => setLabeling(true)}
+                onClick={() => {
+                  setPreview(undefined);
+                  setLabeling(true);
+                }}
               >
                 Xác minh nhãn
               </button>
@@ -305,7 +313,10 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
             <button
               className="quiet"
               disabled={!!busy || dirty}
-              onClick={() => setScan(!scan)}
+              onClick={() => {
+                setPreview(undefined);
+                setScan(!scan);
+              }}
             >
               {scan ? "Đóng" : "Quét bộ mới"}
             </button>
@@ -560,16 +571,89 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
                 Chỉ thực hiện sau khi kiểm tra từng trang. Trường còn trống được
                 xử lý là thiếu dữ liệu.
               </p>
-              <div className="files">
+              <div className="files" onChange={() => setPreview(undefined)}>
                 <label>
                   D365 Open PO
-                  <input type="file" name="d365" required accept=".xlsx" />
+                  <input
+                    type="file"
+                    name="d365"
+                    disabled={locked}
+                    required
+                    accept=".xlsx"
+                  />
                 </label>
                 <label>
                   ECUS Master
-                  <input type="file" name="ecus" required accept=".xlsx" />
+                  <input
+                    type="file"
+                    name="ecus"
+                    disabled={locked}
+                    required
+                    accept=".xlsx"
+                  />
                 </label>
               </div>
+              <button
+                type="button"
+                className="quiet"
+                disabled={dirty || locked}
+                onClick={(e) => {
+                  const form = e.currentTarget.form!;
+                  for (const input of form.querySelectorAll<HTMLInputElement>(
+                    "input[type=file]",
+                  ))
+                    if (!input.reportValidity()) return;
+                  const data = new FormData(form);
+                  data.set("revision", String(record.revision));
+                  setCriterion("");
+                  setPreview(undefined);
+                  void task("Đang xem trước…", async () =>
+                    setPreview(
+                      await request("/extractions/" + record.id + "/preview", {
+                        method: "POST",
+                        body: data,
+                      }),
+                    ),
+                  );
+                }}
+              >
+                Xem trước đối chiếu
+              </button>
+              {preview && (
+                <>
+                  <b>Xem trước · Chưa lưu lần chạy</b>
+                  <PdfSummary
+                    summary={{
+                      ...preview.summary,
+                      scores: record.assessment.scores,
+                    }}
+                    checks={preview.rows.map((r) => r.checks)}
+                    open={setCriterion}
+                  />
+                  {criterion && (
+                    <div className="itemActions">
+                      {preview.rows
+                        .filter((r) => r.checks[criterion] !== "MATCH")
+                        .map((r) => (
+                          <button
+                            key={r.sheet + "-" + r.row}
+                            type="button"
+                            className="quiet"
+                            onClick={() => {
+                              focusPage(r.sheet - 1, r.row - 1);
+                              document
+                                .querySelector(".pageTabs")
+                                ?.scrollIntoView();
+                            }}
+                          >
+                            Trang {record.original[r.sheet - 1].page} · Dòng{" "}
+                            {r.row} · {r.checks[criterion]}
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                </>
+              )}
               <label>
                 <input name="confirmed" type="checkbox" required value="true" />{" "}
                 Tôi đã kiểm tra loại chứng từ và nội dung OCR trên tất cả các

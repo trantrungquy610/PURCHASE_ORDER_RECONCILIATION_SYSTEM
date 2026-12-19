@@ -76,6 +76,14 @@ def run():
         def upload(path):
             return UploadFile(file=BytesIO(Path(path).read_bytes()))
 
+        preview = api["preview"](
+            identifier,
+            upload("/inputs/d365.xlsx"),
+            upload("/inputs/ecus.xlsx"),
+            revision,
+        )
+        assert api["detail"](identifier)["run_id"] is None
+        assert preview["summary"]["revision"] == revision
         saved = api["confirm"](
             identifier,
             request,
@@ -85,6 +93,10 @@ def run():
             True,
         )
         result = main.detail(saved["id"])
+        assert preview["summary"] == result["pdf_summary"]
+        assert [r["checks"] for r in preview["rows"]] == [
+            r["checks"] for r in result["rows"]
+        ]
         assert result["rules_version"] == "pdf-v1"
         assert len(result["rows"]) == sum(
             len(p["rows"]) for p in pages if p["kind"] == "invoice"
@@ -116,6 +128,9 @@ def run():
             body = main.Rerun(note="rollback", edits=edits)
             child = main.rerun(saved["id"], body, request)
             updated = main.detail(child["id"])
+            assert updated["pdf_summary"]["previous"] == sum(
+                r["checks"]["line"] == "MATCH" for r in result["rows"]
+            )
             assert updated["manifest"]["revision"]["parent"] == saved["id"]
             assert updated["manifest"]["extraction_id"] == identifier
             assert main.detail(saved["id"])["rows"] == result["rows"]

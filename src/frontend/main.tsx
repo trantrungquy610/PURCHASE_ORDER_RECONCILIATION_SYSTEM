@@ -3,6 +3,7 @@ import React, { useEffect, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import { Editor } from "./Editor";
+import { PdfSummary, type Summary } from "./PdfSummary";
 import { Session, request } from "./Session";
 
 type Run = { id: number; job_id: number; label: string };
@@ -54,6 +55,7 @@ export type Row = {
   };
 };
 export type Report = {
+  pdf_summary?: Summary;
   id: number;
   packing_rows: Source[];
   manifest: {
@@ -192,7 +194,8 @@ function App({ jobId }: { jobId: number }) {
   const shown = rows.filter(
     (r) =>
       (!filter ||
-        (filter === "LINE" && r.checks.line !== "MATCH") ||
+        (filter.startsWith("check-") &&
+          r.checks[filter.slice(6)] !== "MATCH") ||
         filter === r.status ||
         (filter === "OPEN" && !confirmed(r))) &&
       (
@@ -230,6 +233,19 @@ function App({ jobId }: { jobId: number }) {
         {busy && <p role="status">Đang xử lý dữ liệu…</p>}
         {report && (
           <>
+            {report.pdf_summary && (
+              <PdfSummary
+                summary={report.pdf_summary}
+                checks={rows.map((r) => r.checks)}
+                open={(key) => {
+                  setFilter("check-" + key);
+                  setQuery("");
+                  document
+                    .querySelector(".scroll")
+                    ?.scrollIntoView({ block: "nearest" });
+                }}
+              />
+            )}
             {revision && (
               <details className="audit">
                 <summary>
@@ -290,7 +306,18 @@ function App({ jobId }: { jobId: number }) {
                 >
                   <option value="">Mọi trạng thái</option>
                   <option value="OPEN">Chưa xác nhận</option>
-                  <option value="LINE">Chưa khớp Line</option>
+                  {[
+                    "line",
+                    "po",
+                    "ecus",
+                    "packing",
+                    "amount",
+                    "arithmetic",
+                  ].map((k) => (
+                    <option key={k} value={"check-" + k}>
+                      Chưa khớp {k === "line" ? "Line" : names[k]}
+                    </option>
+                  ))}
                   {Object.entries(labels).map(([k, v]) => (
                     <option value={k} key={k}>
                       {v}

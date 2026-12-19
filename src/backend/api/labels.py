@@ -57,6 +57,22 @@ def labels(db, identifier, original):
     return assessment(original, {(r["page_no"], r["row_no"]): r for r in rows})
 
 
+def summary(db, identifier):
+    record = db.execute(
+        """SELECT original,revision,
+        (SELECT COALESCE(sum(jsonb_array_length(changes)),0)
+         FROM extraction_edits WHERE extraction_id=extractions.id) AS edits
+        FROM extractions WHERE id=%s""",
+        (identifier,),
+    ).fetchone()
+    return {
+        "scores": labels(db, identifier, record["original"])["scores"],
+        "revision": record["revision"],
+        "pages": len(record["original"]),
+        "edits": record["edits"],
+    }
+
+
 def write_label(db, identifier, body, actor):
     record = db.execute(
         "SELECT original FROM extractions WHERE id=%s FOR UPDATE", (identifier,)

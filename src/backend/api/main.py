@@ -28,6 +28,7 @@ from ..reconciliation.engine import reconcile
 from .auth import auth, require_user
 from .extractions import routes
 from .jobs import Job, dashboard, write_job
+from .labels import summary
 
 app = FastAPI(title="SPOX", version="3.0", docs_url=None, redoc_url=None)
 logger = logging.getLogger(__name__)
@@ -248,6 +249,13 @@ def detail(run: int):
             }
             for s in suggestions:
                 s["ecus_count"] = counts.get(s["item"], 0)
+        if identifier := meta["manifest"].get("extraction_id"):
+            meta["pdf_summary"] = summary(db, identifier)
+            if revision := meta["manifest"].get("revision"):
+                meta["pdf_summary"]["previous"] = db.execute(
+                    "SELECT count(*) AS n FROM results WHERE run_id=%s AND checks->>'line'='MATCH'",
+                    (revision["parent"],),
+                ).fetchone()["n"]
         return meta
 
 

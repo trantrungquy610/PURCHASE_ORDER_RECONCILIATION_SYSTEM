@@ -12,7 +12,7 @@ from ..extraction.excel import extract
 from ..extraction.pdf import FIELDS, read_document
 from ..extraction.review import changes, draft, prepared
 from ..reconciliation.engine import reconcile
-from .labels import Label, labels, write_label
+from .labels import Label, labels, summary, write_label
 
 
 class Page(BaseModel):
@@ -153,6 +153,12 @@ def routes(connect, save):
             )
             return {"revision": revision}
 
+    @router.post("/extractions/{identifier}/preview")
+    def preview(
+        identifier: int, d365: UploadFile, ecus: UploadFile, revision: int = Form(ge=0)
+    ):
+        return compare(identifier, d365, ecus, revision, None)
+
     @router.post("/extractions/{identifier}/confirm", status_code=201)
     def confirm(
         identifier: int,
@@ -164,6 +170,9 @@ def routes(connect, save):
     ):
         if not confirmed:
             raise HTTPException(422, "Phải xác nhận đã kiểm tra OCR.")
+        return compare(identifier, d365, ecus, revision, request.state.actor)
+
+    def compare(identifier, d365, ecus, revision, actor):
         with connect() as db:
             record = lock(db, identifier, revision)
             try:
@@ -199,16 +208,23 @@ def routes(connect, save):
                     TypeError,
                 ):
                     raise HTTPException(422, f"Kiểm tra workbook {role}.") from None
+            candidates, results, warnings = reconcile(tables)
+            if actor is None:
+                return {
+                    "summary": summary(db, identifier),
+                    "rows": [
+                        {k: r[k] for k in ("sheet", "row", "checks")} for r in results
+                    ],
+                }
             db.execute(
                 "SELECT id FROM jobs WHERE id=%s FOR UPDATE", (record["job_id"],)
             )
-            candidates, results, warnings = reconcile(tables)
             run = save(
                 db, record["job_id"], manifest, tables, candidates, results, warnings
             )
             db.execute(
                 "UPDATE extractions SET run_id=%s,confirmed_by=%s,confirmed_at=now() WHERE id=%s",
-                (run, request.state.actor, identifier),
+                (run, actor, identifier),
             )
             return {"id": run, "count": len(results)}
 
