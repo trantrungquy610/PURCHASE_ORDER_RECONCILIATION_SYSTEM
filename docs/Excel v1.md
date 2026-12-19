@@ -34,9 +34,9 @@ Mỗi bản ghi nguồn gồm `sheet`, `row` tính từ 1, `raw` là giá trị 
 | POST /api/runs | multipart với label, documents (Invoice + PL), d365, ecus. Có thể thêm job_id và giữ nguyên label để lập phiên bản. 201 trả id, job_id, count |
 | GET /api/runs | Danh sách id, job_id, label, created_at mới nhất trước |
 | GET /api/runs/{run} | Phiên bản quy tắc, manifest, warnings và rows. Mỗi dòng trả sheet_no, row_no, selected_po, selected_line, status, checks, evidence và history |
-| POST /api/runs/{run}/rows/{sheet}/{row}/reviews | JSON gồm actor (1–80), note (1–500), decision (CONFIRM hoặc REOPEN). 201 trả id sự kiện |
+| POST /api/runs/{run}/rows/{sheet}/{row}/reviews | JSON gồm note (1–500), decision (CONFIRM hoặc REOPEN). 201 trả id sự kiện |
 
-Các trường hợp lỗi gồm 403 khi sai host hoặc origin, 404 khi thiếu bản ghi, 413 nếu tệp vượt 16 MB, 422 nếu không nhận diện được workbook hoặc dữ liệu không hợp lệ, 503 khi lỗi PostgreSQL. Mỗi lần POST thành công tạo bản ghi mới. Không tự động thử lại nếu chưa kiểm tra danh sách. Giao diện chỉ phục vụ một người dùng trên máy cục bộ, tên review do người dùng nhập.
+Các trường hợp lỗi gồm 403 khi sai host hoặc origin, 404 khi thiếu bản ghi, 413 nếu tệp vượt 16 MB, 422 nếu không nhận diện được workbook hoặc dữ liệu không hợp lệ, 503 khi lỗi PostgreSQL. Mỗi lần POST thành công tạo bản ghi mới. Không tự động thử lại nếu chưa kiểm tra danh sách. Giao diện chỉ phục vụ một người dùng trên máy cục bộ, actor lấy từ phiên đăng nhập theo [[Quan ly bo]].
 
 ## Kịch bản nghiệm thu
 

@@ -2,6 +2,7 @@
 
 Mục tiêu demo là mở một Job, chỉ ra từng dòng PO chênh lệch ở đâu, truy về chứng từ gốc và xác nhận sau khi sửa.
 
+- [[Quan ly bo|Đăng nhập, Dashboard và quản lý bộ]]
 - [[Kien truc|Kiến trúc, màn hình và dữ liệu]]
 - [[Excel v2|Quy đổi UOM, sửa mã và chạy lại]] · [[Excel v1|Quy tắc nền]] · [Mở ứng dụng](http://127.0.0.1:8135)
 - [[Khao sat du lieu|Khảo sát dữ liệu thật trên máy nội bộ]]

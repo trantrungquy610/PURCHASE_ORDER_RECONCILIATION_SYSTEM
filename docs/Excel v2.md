@@ -8,7 +8,7 @@
 2. Lọc **Không tìm thấy**. Trong chi tiết, kiểm tra riêng PO, dòng D365 và ECUS. Nếu PO tồn tại nhưng mã không khớp, xem đề xuất trong **Điều chỉnh và chạy lại**. Xem kỹ cảnh báo ECUS trước khi chọn **Điền thử vào Invoice**.
 3. Nếu có chứng từ xác minh, sửa trường trên Invoice hoặc chọn đúng dòng PL bằng sheet và hàng. PL có thể lấy dữ liệu từ Invoice nhưng chỉ được sửa khi người dùng chủ động nhập hoặc bấm điền mã. Không ghi đè cache, công thức hay danh mục.
 4. Với dòng **Cần xem**, xem nhãn nguồn và đích. Chọn **Quy đổi đơn vị**, nhập số đơn vị đích trên một đơn vị Invoice. Mặc định chỉ áp dụng một dòng. Chọn nhóm khi hệ số có căn cứ cho toàn bộ cặp trong bộ, bao gồm các PO khác. Có thể gỡ hệ số bằng cùng thao tác. Khi đổi PO, mã hoặc đơn vị, lưu và đối chiếu trước rồi mới xác nhận quy đổi.
-5. Nhập tên và căn cứ, bấm **Lưu phiên bản và chạy lại**. Hệ thống mở lại cùng vị trí dòng trên phiên bản mới. Nếu không sửa gì, thao tác này vẫn chạy lại bộ bằng quy tắc hiện hành. Mở phần **Chạy lại từ** trên đầu trang để xem thay đổi. Nút xác nhận review chỉ ghi nhận quyết định tại phiên bản đang xem.
+5. Nhập căn cứ, bấm **Lưu phiên bản và chạy lại**. Hệ thống mở lại cùng vị trí dòng trên phiên bản mới. Nếu không sửa gì, thao tác này vẫn chạy lại bộ bằng quy tắc hiện hành. Mở phần **Chạy lại từ** trên đầu trang để xem thay đổi. Nút xác nhận review chỉ ghi nhận quyết định tại phiên bản đang xem.
 
 ## Chính sách đối chiếu
 
@@ -19,11 +19,10 @@
 
 ## API và lưu vết
 
-POST `/api/runs/{run}/rerun` nhận JSON gồm actor, note, edits tùy chọn và một conversion tùy chọn. Ví dụ giả lập cho một dòng đã ghép duy nhất trong hệ thống thử nghiệm.
+POST `/api/runs/{run}/rerun` nhận JSON gồm note, edits tùy chọn và một conversion tùy chọn. Ví dụ giả lập cho một dòng đã ghép duy nhất trong hệ thống thử nghiệm.
 
 ```json
 {
-  "actor": "Demo",
   "note": "Đã kiểm tra quy cách đóng gói trên chứng từ thử",
   "edits": [],
   "conversion": {
@@ -37,4 +36,4 @@ Một phần tử edits có dạng `{"kind":"invoice","sheet":1,"row":2,"values"
 
 Không cần migration mới. Backend khóa Job khi tạo phiên bản, đọc các bản ghi đã lưu và ghi snapshot mới trong một giao dịch. `runs.manifest.revision` lưu parent, actor, note và changes, mỗi thay đổi có tọa độ, trường, before và after. Thời điểm lấy từ runs.created_at. Quy tắc lưu ở document_lines.source.conversions, dữ liệu hiệu chỉnh ở data. raw và formulas vẫn là nguồn lúc nhập. GET chi tiết trả thêm packing_rows và evidence.converted, suggestions kèm số bản ghi ECUS. Không kế thừa xác nhận từ lần trước.
 
-Mỗi phiên bản hiện sao chép cả D365 và ECUS, do đó dung lượng tăng theo số lần chạy. Tên người sửa do người dùng nhập. Bản demo chỉ dành cho máy cục bộ.
+Mỗi phiên bản hiện sao chép cả D365 và ECUS, do đó dung lượng tăng theo số lần chạy. Tên người sửa lấy từ phiên đăng nhập theo [[Quan ly bo]]. Bản demo chỉ dành cho máy cục bộ.

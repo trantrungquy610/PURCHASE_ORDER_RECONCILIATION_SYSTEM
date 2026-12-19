@@ -4,11 +4,11 @@
 
 ## Phạm vi đang chạy
 
-React + TypeScript biên dịch bằng Vite, FastAPI phục vụ giao diện và API cùng origin. PostgreSQL 17 chỉ nằm trong mạng Docker Compose. Cổng web gắn với 127.0.0.1. [[Excel v2]] bổ sung chỉnh sửa sau trích xuất và quy đổi theo phiên bản trên schema 001. Ứng dụng dành cho demo nội bộ một người dùng. Chưa có xác thực, phân quyền, dashboard hay nhập PDF trong web.
+React + TypeScript biên dịch bằng Vite, FastAPI phục vụ giao diện và API cùng origin. PostgreSQL 17 chỉ nằm trong mạng Docker Compose. Cổng web gắn với 127.0.0.1. [[Excel v2]] bổ sung chỉnh sửa sau trích xuất và quy đổi theo phiên bản trên schema 001. Ứng dụng dành cho demo nội bộ một người dùng. [[Quan ly bo]] mô tả xác thực, Dashboard và quản lý Job theo [migration 002](../migrations/002_jobs.sql). Chưa có phân quyền nhiều người dùng hoặc nhập PDF trong web.
 
 ```mermaid
 flowchart LR
-  UI[React] -->|3 XLSX| API[FastAPI]
+  UI[React] -->|3 hoặc 4 XLSX| API[FastAPI]
   API --> X[Đọc nhãn và công thức]
   X --> I[Chỉ mục D365 và ECUS]
   I --> R[Đối chiếu từng dòng]
@@ -34,6 +34,8 @@ erDiagram
     jobs {
         bigint id PK
         text label
+        text vendor
+        text_array declared_pos
     }
     runs {
         bigint id PK
@@ -94,7 +96,7 @@ erDiagram
 
 [Sơ đồ SQL đầy đủ](../migrations/001_excel.sql) là nguồn chuẩn cho ràng buộc và kiểu dữ liệu.
 
-- **Job và phiên bản.** Mã hiển thị có thể trùng. ID xác định bộ. Mỗi run chụp lại cả ba nguồn, kèm vị trí cột và mã băm file. Đổi D365 tạo run mới. Cách này tốn thêm dung lượng để giữ kết quả cũ có thể truy vết.
+- **Job và phiên bản.** API kiểm tra trùng mã không phân biệt hoa thường khi tạo hoặc sửa. ID xác định bộ. Mỗi run chụp lại cả ba nguồn, kèm vị trí cột và mã băm file. Đổi D365 tạo run mới. Cách này tốn thêm dung lượng để giữ kết quả cũ có thể truy vết.
 - **Khóa và xung đột.** D365 duy nhất theo run + PO + Line. Khi khác trường, giữ tất cả nguồn và loại khỏi tự chọn. ECUS giữ dòng theo sheet + hàng vì Part Number có thể trùng. Các chỉ mục PO + Item và Part Number phục vụ tra cứu theo phiên bản.
 - **Chứng cứ.** Mỗi kết quả tham chiếu một dòng Invoice bằng khóa ghép kiểm tra loại. Một Line D365 được chọn tối đa một lần trong run. Ứng viên PL, ECUS và D365 được sao chụp trong evidence để mở nhanh chi tiết, không có khóa ngoại riêng cho từng ứng viên JSON.
 - **Giao dịch.** Đọc và so sánh trước khi mở transaction. Ghi phiên bản, nguồn bằng COPY và kết quả trong một transaction. Lỗi sẽ rollback toàn bộ lần nhập. Review là sự kiện nối thêm trong transaction riêng, sự kiện có ID lớn nhất quyết định trạng thái xác nhận. API không thay đổi kết quả đã lưu.
