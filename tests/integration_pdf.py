@@ -93,6 +93,42 @@ def run():
         print("Results", len(result["rows"]), len(result["packing_rows"]))
         for key in ["po", "line", "packing", "ecus", "arithmetic"]:
             print(key, Counter(r["checks"][key] for r in result["rows"]))
+        # Simulate reviewing a single candidate. No confirmation survives rollback.
+        for row in result["rows"]:
+            evidence = row["evidence"]
+            options = evidence["suggestions"]
+            if (
+                row["checks"]["line"] != "NOT_FOUND"
+                or row["checks"]["packing"] != "MATCH"
+                or len(options) != 1
+            ):
+                continue
+            trial = options[0]["item"]
+            edits = [
+                main.Edit(
+                    kind=kind, sheet=s["sheet"], row=s["row"], values={"item": trial}
+                )
+                for kind, s in [
+                    ("invoice", evidence["invoice"]),
+                    ("packing", evidence["packing"][0]),
+                ]
+            ]
+            body = main.Rerun(note="rollback", edits=edits)
+            child = main.rerun(saved["id"], body, request)
+            updated = main.detail(child["id"])
+            assert updated["manifest"]["revision"]["parent"] == saved["id"]
+            assert updated["manifest"]["extraction_id"] == identifier
+            assert main.detail(saved["id"])["rows"] == result["rows"]
+            assert api["detail"](identifier)["original"] == initial["original"]
+            for key in ["line", "packing", "ecus"]:
+                print("Trial", key, Counter(r["checks"][key] for r in updated["rows"]))
+            try:
+                main.rerun(saved["id"], body, request)
+            except HTTPException as exc:
+                assert exc.status_code == 409
+            else:
+                raise AssertionError("Stale run accepted")
+            break
     with main.connect() as db:
         assert db.execute(
             "SELECT run_id,revision FROM extractions WHERE id=%s", (identifier,)

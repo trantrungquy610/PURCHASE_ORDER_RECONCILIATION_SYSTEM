@@ -12,6 +12,47 @@ const fields: Record<string, string> = {
   mfg: "MFG Part Number",
 };
 const address = (s: Source) => s.sheet + "/" + s.row;
+function Evidence({
+  report,
+  source,
+  title,
+}: {
+  report: Report;
+  source: Source;
+  title: string;
+}) {
+  const id = report.manifest.extraction_id;
+  const size = report.manifest.pages?.[source.sheet - 1]?.size;
+  const box = source.ocr?.item?.box;
+  if (!id || !source.page) return null;
+  const url = "/api/extractions/" + id + "/pages/" + source.sheet;
+  return (
+    <div>
+      <a href={url} target="_blank" rel="noreferrer">
+        {title} · Trang {source.page} · Dòng {source.row} ↗
+      </a>
+      {size && box && (
+        <svg
+          style={{
+            width: "100%",
+            maxWidth: 460,
+            display: "block",
+            marginBlock: 8,
+          }}
+          aria-label={"Mã hàng " + title}
+          viewBox={[box[0], box[1], box[2] - box[0], box[3] - box[1]].join(" ")}
+        >
+          <image
+            href={url}
+            width={size[0]}
+            height={size[1]}
+            preserveAspectRatio="none"
+          />
+        </svg>
+      )}
+    </div>
+  );
+}
 type Side = "d365" | "packing";
 function target(r: Row, side: Side) {
   const e = r.evidence;
@@ -128,6 +169,23 @@ export function Editor({
   return (
     <form className="editor" onSubmit={submit}>
       <h2>Điều chỉnh và chạy lại</h2>
+      {invoice.page && (
+        <>
+          {row.checks.line !== "MATCH" && (
+            <p role="status">
+              {row.checks.po !== "MATCH"
+                ? "Kiểm tra PO trước khi tìm Line."
+                : row.checks.line === "REVIEW"
+                  ? "Nhiều dòng hoặc dữ liệu xung đột. Kiểm tra từng Line trong nguồn."
+                  : "Kiểm tra mã và dấu phân cách. Nếu chứng từ đúng, giữ sai lệch và ghi nhận review."}
+            </p>
+          )}
+          <Evidence report={report} source={invoice} title="Invoice" />
+          {packing && (
+            <Evidence report={report} source={packing} title="Packing List" />
+          )}
+        </>
+      )}
       <p>
         Giữ nguyên file gốc và lịch sử lần #{report.id}. Lần mới sẽ kiểm tra tất
         cả dòng, chưa có xác nhận.
@@ -141,8 +199,12 @@ export function Editor({
           </p>
           {e.suggestions.map((s) => (
             <div key={s.line}>
-              <p className={s.ecus_count===1?"MATCH":"NOT_FOUND"}>
-                {s.ecus_count===0?"Cảnh báo · Mã đề xuất không có trong ECUS. Đổi mã có thể làm mất mapping hiện tại.":s.ecus_count===1?"Có một mã tương ứng trong ECUS.":"Có nhiều bản ghi ECUS, cần kiểm tra."}
+              <p className={s.ecus_count === 1 ? "MATCH" : "NOT_FOUND"}>
+                {s.ecus_count === 0
+                  ? "Cảnh báo · Mã đề xuất không có trong ECUS. Đổi mã có thể làm mất mapping hiện tại."
+                  : s.ecus_count === 1
+                    ? "Có một mã tương ứng trong ECUS."
+                    : "Có nhiều bản ghi ECUS, cần kiểm tra."}
               </p>
               <b>
                 Line {s.line} · {s.item}
@@ -164,6 +226,22 @@ export function Editor({
       )}
       <h3>Invoice · {address(invoice)}</h3>
       {inputs(Object.keys(fields), a, setA)}
+      {invoice.page &&
+        packing &&
+        row.checks.packing === "MATCH" &&
+        e.packing.length === 1 &&
+        address(e.packing[0]) === address(packing) &&
+        a.item &&
+        changes.item &&
+        a.item !== b.item && (
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => setB({ ...b, item: a.item })}
+          >
+            Đã kiểm tra ảnh PL · Điền thử mã vừa sửa vào PL
+          </button>
+        )}
       <p>
         Thành tiền được kiểm tra riêng. Chỉnh số lượng hoặc đơn giá không thay
         giá trị gốc của công thức.
@@ -280,6 +358,36 @@ export function Editor({
         Lý do và căn cứ
         <input name="note" required maxLength={500} />
       </label>
+      {invoice.page && keysChanged && (
+        <div className="suggest">
+          {(
+            [
+              ["Invoice", invoice, changes],
+              ["PL", packing, packChanges],
+            ] as const
+          ).map(
+            ([name, source, delta]) =>
+              source &&
+              Object.entries(delta).map(([k, v]) => (
+                <p key={name + k}>
+                  {name} · {fields[k]} · {source.data[k] || "—"} → {v}
+                </p>
+              )),
+          )}
+          <label>
+            <input
+              type="checkbox"
+              required
+              key={JSON.stringify([
+                changes,
+                packChanges,
+                packing && address(packing),
+              ])}
+            />{" "}
+            Tôi đã xác minh các thay đổi với chứng từ.
+          </label>
+        </div>
+      )}
       <button disabled={busy}>
         {busy ? "Đang đối chiếu…" : "Lưu phiên bản và chạy lại"}
       </button>

@@ -179,6 +179,7 @@ def routes(connect, save):
                         "file": p["file"],
                         "page": p["page"],
                         "sha256": p["sha256"],
+                        "size": p["size"],
                         "kind": w["kind"],
                     }
                     for p, w in zip(record["original"], record["working"])

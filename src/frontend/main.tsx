@@ -7,6 +7,7 @@ import { Session, request } from "./Session";
 
 type Run = { id: number; job_id: number; label: string };
 export type Source = {
+  ocr?: Record<string, { box: number[] }>;
   page?: number;
   file?: number;
   sheet: number;
@@ -56,6 +57,8 @@ export type Report = {
   id: number;
   packing_rows: Source[];
   manifest: {
+    extraction_id?: number;
+    pages?: { size?: number[] }[];
     revision?: {
       parent: number;
       actor: string;
@@ -189,6 +192,7 @@ function App({ jobId }: { jobId: number }) {
   const shown = rows.filter(
     (r) =>
       (!filter ||
+        (filter === "LINE" && r.checks.line !== "MATCH") ||
         filter === r.status ||
         (filter === "OPEN" && !confirmed(r))) &&
       (
@@ -286,6 +290,7 @@ function App({ jobId }: { jobId: number }) {
                 >
                   <option value="">Mọi trạng thái</option>
                   <option value="OPEN">Chưa xác nhận</option>
+                  <option value="LINE">Chưa khớp Line</option>
                   {Object.entries(labels).map(([k, v]) => (
                     <option value={k} key={k}>
                       {v}
