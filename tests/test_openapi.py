@@ -24,6 +24,7 @@ class ContractTest(unittest.TestCase):
         with TestClient(app) as client:
             self.assertEqual(client.get("/api/jobs").status_code, 401)
             self.assertEqual(client.get("/api/trash").status_code, 401)
+            self.assertEqual(client.post("/api/trash/jobs/1/purge").status_code, 401)
             for path in ("/api/jobs/1", "/api/extractions/1"):
                 self.assertEqual(client.delete(path + "?revision=0").status_code, 401)
                 self.assertEqual(client.post(path + "/restore").status_code, 401)

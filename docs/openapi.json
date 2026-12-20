@@ -963,6 +963,58 @@
         ]
       }
     },
+    "/api/trash/jobs/{job_id}/purge": {
+      "post": {
+        "summary": "Purge Job",
+        "operationId": "purge_job_api_trash_jobs__job_id__purge_post",
+        "security": [
+          {
+            "APIKeyCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurgeConfirmation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}/restore": {
       "post": {
         "summary": "Restore Job",
@@ -1448,6 +1500,25 @@
           "po"
         ],
         "title": "PurchaseOrder"
+      },
+      "PurgeConfirmation": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "deleted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deleted At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "deleted_at"
+        ],
+        "title": "PurgeConfirmation"
       },
       "Rerun": {
         "properties": {

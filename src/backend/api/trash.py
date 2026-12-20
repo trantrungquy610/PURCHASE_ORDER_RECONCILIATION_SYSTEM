@@ -1,6 +1,13 @@
-"""Move a job or an unconfirmed OCR draft to recoverable storage."""
+"""Manage recoverable entries and permanently remove a trashed job."""
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from psycopg import sql
+from pydantic import AwareDatetime, BaseModel
+
+
+class PurgeConfirmation(BaseModel):
+    label: str
+    deleted_at: AwareDatetime
 
 
 def lock_parent(db, identifier):
@@ -69,6 +76,41 @@ def move(db, actor, *, restore, job=None, draft=None, revision=None):
     return {"id": draft if draft is not None else job, "job_id": job}
 
 
+def purge(db, job_id, confirmation):
+    row = db.execute(
+        "SELECT label, deleted_at FROM jobs WHERE id=%s FOR UPDATE", (job_id,)
+    ).fetchone()
+    if not row:
+        raise HTTPException(404, "Không tìm thấy bộ chứng từ.")
+    if not row["deleted_at"] or row["deleted_at"] != confirmation.deleted_at:
+        raise HTTPException(409, "Trạng thái bộ đã thay đổi. Hãy làm mới thùng rác.")
+    if row["label"] != confirmation.label:
+        raise HTTPException(409, "Mã xác nhận không khớp với mã bộ.")
+
+    # Delete children first, including drafts trashed separately. The caller
+    # owns the transaction so any failure rolls back the entire operation.
+    db.execute("DELETE FROM trash_events WHERE job_id=%s", (job_id,))
+    for table in ("item_labels", "extraction_edits", "extraction_pages"):
+        db.execute(
+            sql.SQL(
+                "DELETE FROM {} WHERE extraction_id IN "
+                "(SELECT id FROM extractions WHERE job_id=%s)"
+            ).format(sql.Identifier(table)),
+            (job_id,),
+        )
+    db.execute("DELETE FROM extractions WHERE job_id=%s", (job_id,))
+    for table in ("reviews", "results", "document_lines", "ecus_items", "d365_lines"):
+        db.execute(
+            sql.SQL(
+                "DELETE FROM {} WHERE run_id IN (SELECT id FROM runs WHERE job_id=%s)"
+            ).format(sql.Identifier(table)),
+            (job_id,),
+        )
+    db.execute("DELETE FROM runs WHERE job_id=%s", (job_id,))
+    db.execute("DELETE FROM jobs WHERE id=%s", (job_id,))
+    return {"id": job_id, "job_id": job_id}
+
+
 def routes(connect):
     router = APIRouter(prefix="/api")
 
@@ -76,6 +118,11 @@ def routes(connect):
     def trash():
         with connect() as db:
             return entries(db)
+
+    @router.post("/trash/jobs/{job_id}/purge")
+    def purge_job(job_id: int, confirmation: PurgeConfirmation):
+        with connect() as db:
+            return purge(db, job_id, confirmation)
 
     @router.delete("/jobs/{job_id}")
     def delete_job(job_id: int, request: Request):

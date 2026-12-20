@@ -1,6 +1,7 @@
 """Run inside the web container via stdin. No persistent test jobs."""
 
 from contextlib import nullcontext
+from datetime import timedelta
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -12,6 +13,7 @@ from openpyxl import Workbook
 from src.backend.api import main
 from src.backend.api.extractions import routes as extraction_routes
 from src.backend.api.jobs import Job
+from src.backend.api.trash import PurgeConfirmation
 from src.backend.api.trash import routes as trash_routes
 
 INVOICE = [
@@ -153,6 +155,37 @@ def check_trash(db, job, label, run_id, initial):
     )
 
 
+def check_purge(db, job, label):
+    trash = {r.name: r.endpoint for r in trash_routes(main.connect).routes}
+    request = SimpleNamespace(state=SimpleNamespace(actor="test"))
+    other = main.create_job(Job(label="TEST-" + uuid4().hex))["id"]
+    trash["delete_job"](other, request)
+    trash["delete_job"](job, request)
+    item = next(t for t in trash["trash"]() if t["kind"] == "job" and t["id"] == job)
+    confirmation = PurgeConfirmation(label=label, deleted_at=item["deleted_at"])
+    purge = trash["purge_job"]
+    expect_error(409, purge, job, confirmation.model_copy(update={"label": "wrong"}))
+    stale = item["deleted_at"] - timedelta(seconds=1)
+    expect_error(409, purge, job, confirmation.model_copy(update={"deleted_at": stale}))
+    trash["restore_job"](job, request)
+    expect_error(409, purge, job, confirmation)
+    trash["delete_job"](job, request)
+    # now() is constant inside this rollback-only transaction.
+    assert purge(job, confirmation)["job_id"] == job
+    expect_error(404, purge, job, confirmation)
+    expect_error(404, trash["restore_job"], job, request)
+    assert not db.execute("SELECT 1 FROM jobs WHERE id=%s", (job,)).fetchone()
+    assert not db.execute("SELECT 1 FROM runs WHERE job_id=%s", (job,)).fetchone()
+    assert not db.execute(
+        "SELECT 1 FROM extractions WHERE job_id=%s", (job,)
+    ).fetchone()
+    assert not db.execute(
+        "SELECT 1 FROM trash_events WHERE job_id=%s", (job,)
+    ).fetchone()
+    assert trash["restore_job"](other, request)["job_id"] == other
+    assert main.create_job(Job(label=label))["id"] != job
+
+
 def run():
     with (
         main.connect() as db,
@@ -211,8 +244,9 @@ def run():
                 assert summary()["status"] == status
         check_trash(db, job_id, label, saved["id"], initial)
         assert summary()["status"] == "REVIEW"
+        check_purge(db, job_id, label)
     assert main.list_jobs()["dashboard"] == initial
-    print("PASS: jobs, uploads, review, trash, access guards, restore, audit, rollback")
+    print("PASS: jobs, uploads, review, trash, access guards, restore, purge, rollback")
 
 
 if __name__ == "__main__":
