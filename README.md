@@ -4,6 +4,16 @@
 
 ## Bắt đầu bàn giao
 
+Tài liệu theo số mục trong phần 7 của đề 02 nằm ở [docs/handover](docs/handover/).
+
+| Mục | Tài liệu | Nội dung tra cứu |
+|---|---|---|
+| 3 | [Database và migration](docs/handover/03-Database.md) | Cài đặt, từ điển dữ liệu, khóa và kiểm tra tính toàn vẹn |
+| 4 | [API](docs/handover/04-API.md) | Phiên, yêu cầu, phản hồi, lỗi và ví dụ JSON |
+| 5 | [Mapping](docs/handover/05-Mapping.md) | Từ cột Excel hoặc ô PDF đến trường chuẩn và nơi lưu |
+| 6 | [Matching](docs/handover/06-Matching.md) | Chọn Line, xử lý ngoại lệ, quy đổi, chạy lại và kiểm thử |
+| 9 | [Kiến trúc](docs/handover/09-Architecture.md) | Triển khai, trách nhiệm từng module và sơ đồ trình tự |
+
 Đọc [checklist đề 02 và ca kiểm thử](docs/Nghiem%20thu.md) để phân biệt chức năng đã có và phần hỗ trợ giới hạn.
 
 [Demo trực tiếp trong 12 phút](docs/Demo.md) · [15 câu hỏi phỏng vấn và 4 bài thực hành](docs/Phong%20van.md)
