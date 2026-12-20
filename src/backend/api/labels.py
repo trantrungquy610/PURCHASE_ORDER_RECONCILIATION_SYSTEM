@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ..extraction.metrics import report
 from ..extraction.pdf import normalize
 from ..extraction.review import initial_value
+from .trash import lock_parent
 
 
 class Label(BaseModel):
@@ -74,8 +75,10 @@ def summary(db, identifier):
 
 
 def write_label(db, identifier, body, actor):
+    lock_parent(db, identifier)
     record = db.execute(
-        "SELECT original FROM extractions WHERE id=%s FOR UPDATE", (identifier,)
+        "SELECT original FROM extractions WHERE id=%s AND deleted_at IS NULL FOR UPDATE",
+        (identifier,),
     ).fetchone()
     if not record:
         raise HTTPException(404, "Không tìm thấy bản OCR.")

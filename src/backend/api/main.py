@@ -29,6 +29,7 @@ from .auth import auth, require_user
 from .extractions import routes
 from .jobs import Job, dashboard, write_job
 from .labels import summary
+from .trash import routes as trash_routes
 
 app = FastAPI(title="SPOX", version="3.0", docs_url=None, redoc_url=None)
 logger = logging.getLogger(__name__)
@@ -134,7 +135,8 @@ def save(db, job, manifest, tables, candidates, results, warnings):
 def list_jobs():
     with connect() as db:
         rows = db.execute(
-            "SELECT * FROM job_summary ORDER BY coalesce(processed_at,created_at) DESC,id DESC"
+            """SELECT s.* FROM job_summary s JOIN jobs j ON j.id=s.id
+               WHERE j.deleted_at IS NULL ORDER BY coalesce(s.processed_at,s.created_at) DESC,s.id DESC"""
         ).fetchall()
     return {"jobs": rows, "dashboard": dashboard(rows)}
 
@@ -201,7 +203,7 @@ def create_run(
         if job_id is None:
             job_id = write_job(db, Job(label=label))["id"]
         elif not db.execute(
-            "SELECT id FROM jobs WHERE id=%s AND label=%s FOR UPDATE",
+            "SELECT id FROM jobs WHERE id=%s AND label=%s AND deleted_at IS NULL FOR UPDATE",
             (job_id, label.strip()),
         ).fetchone():
             raise HTTPException(404, "Không tìm thấy bộ chứng từ.")
@@ -213,7 +215,7 @@ def create_run(
 def list_runs():
     with connect() as db:
         return db.execute("""SELECT r.id,j.label,j.vendor,r.job_id,r.created_at FROM runs r
-                           JOIN jobs j ON j.id=r.job_id ORDER BY r.id DESC""").fetchall()
+                           JOIN jobs j ON j.id=r.job_id WHERE j.deleted_at IS NULL ORDER BY r.id DESC""").fetchall()
 
 
 class PurchaseOrder(BaseModel):
@@ -225,7 +227,7 @@ class PurchaseOrder(BaseModel):
 def lookup_order(run: int, body: PurchaseOrder):
     """Tra toàn bộ Line của một PO trong phiên bản đã lưu, kể cả Line chưa ghép."""
     with connect() as db:
-        if not db.execute("SELECT 1 FROM runs WHERE id=%s", (run,)).fetchone():
+        if not db.execute("SELECT 1 FROM active_runs WHERE id=%s", (run,)).fetchone():
             raise HTTPException(404, "Không tìm thấy lần chạy.")
         lines = db.execute(
             """SELECT d.line_no,d.sources,d.conflicts,r.sheet_no,r.row_no
@@ -240,7 +242,7 @@ def lookup_order(run: int, body: PurchaseOrder):
 @protected.get("/api/runs/{run}")
 def detail(run: int):
     with connect() as db:
-        meta = db.execute("SELECT * FROM runs WHERE id=%s", (run,)).fetchone()
+        meta = db.execute("SELECT * FROM active_runs WHERE id=%s", (run,)).fetchone()
         if not meta:
             raise HTTPException(404, "Không tìm thấy lần chạy.")
         meta["packing_rows"] = [
@@ -322,7 +324,10 @@ def rerun(run: int, body: Rerun, request: Request):
         if not base:
             raise HTTPException(404, "Không tìm thấy lần chạy.")
         job = base["job_id"]
-        db.execute("SELECT id FROM jobs WHERE id=%s FOR UPDATE", (job,))
+        if not db.execute(
+            "SELECT id FROM jobs WHERE id=%s AND deleted_at IS NULL FOR UPDATE", (job,)
+        ).fetchone():
+            raise HTTPException(404, "Không tìm thấy bộ chứng từ.")
         latest = db.execute(
             "SELECT max(id) AS id FROM runs WHERE job_id=%s", (job,)
         ).fetchone()
@@ -376,6 +381,10 @@ def rerun(run: int, body: Rerun, request: Request):
 @protected.post("/api/runs/{run}/rows/{sheet}/{row}/reviews", status_code=201)
 def review(run: int, sheet: int, row: int, body: Review, request: Request):
     with connect() as db:
+        if not db.execute(
+            "SELECT id FROM active_runs WHERE id=%s FOR SHARE", (run,)
+        ).fetchone():
+            raise HTTPException(404, "Không tìm thấy lần chạy.")
         try:
             return db.execute(
                 """INSERT INTO reviews(run_id,sheet_no,row_no,actor,note,decision)
@@ -387,6 +396,7 @@ def review(run: int, sheet: int, row: int, body: Review, request: Request):
 
 
 protected.include_router(routes(connect, save))
+protected.include_router(trash_routes(connect))
 app.include_router(protected)
 if Path("dist").exists():
     app.mount("/", StaticFiles(directory="dist", html=True), name="web")

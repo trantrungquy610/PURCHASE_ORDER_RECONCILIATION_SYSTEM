@@ -25,7 +25,7 @@ Phạm vi demo trực tiếp kết thúc ở PO Reconciliation và Review Detail
 
 ## Ca kiểm thử có thể lặp lại
 
-Tạo môi trường theo README. Tên module dưới đây thuộc thư mục tests. Dữ liệu giả lập chỉ dùng trong test. Cơ sở dữ liệu tích hợp phải có đủ 4 migration.
+Tạo môi trường theo README. Tên module dưới đây thuộc thư mục tests. Dữ liệu giả lập chỉ dùng trong test. Cơ sở dữ liệu tích hợp phải có đủ 5 migration.
 
 | Ca | Thao tác hoặc module | Kết quả cần kiểm tra |
 |---|---|---|
@@ -39,7 +39,7 @@ Tạo môi trường theo README. Tên module dưới đây thuộc thư mục t
 | AT08 | integration_pdf, quy trình trong hướng dẫn OCR | Kiểm tra lưu và rút nhãn nếu có ô trống, xung đột revision, preview bằng confirm. Thử chạy lại khi có một ứng viên phù hợp. Hoàn tác giao dịch |
 | AT09 | Trên web với Excel thật | Mở Mapping, tra PO, chọn dòng đã ghép, kiểm tra nguồn và công thức. Lọc dòng chưa khớp, kiểm tra cảnh báo ECUS trước khi thay mã |
 | AT10 | Trên web với PDF thật | Chuyển cảnh báo, kiểm chứng bằng ảnh, xem trước, chọn thẻ Line D365 để về dòng cần kiểm tra. Không đánh dấu đã xác nhận nếu chưa đọc ảnh |
-| AT11 | Trên máy trống | Khởi tạo DB, chạy lại 002–004, build web, đăng nhập. Dashboard mới không có bộ cho tới khi nhập |
+| AT11 | Trên máy trống | Khởi tạo DB, chạy lại 002–005, build web, đăng nhập. Dashboard mới không có bộ cho tới khi nhập |
 
 ## Tiêu chí giao bản
 

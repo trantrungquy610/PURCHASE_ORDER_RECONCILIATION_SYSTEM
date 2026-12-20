@@ -10,7 +10,9 @@ from fastapi import HTTPException, UploadFile
 from openpyxl import Workbook
 
 from src.backend.api import main
+from src.backend.api.extractions import routes as extraction_routes
 from src.backend.api.jobs import Job
+from src.backend.api.trash import routes as trash_routes
 
 INVOICE = [
     [
@@ -70,6 +72,87 @@ def upload(*sheets):
     return UploadFile(file=buffer, filename="fixture.xlsx")
 
 
+def expect_error(code, fn, *args):
+    try:
+        fn(*args)
+    except HTTPException as exc:
+        assert exc.status_code == code
+    else:
+        raise AssertionError("Unexpected success")
+
+
+def check_trash(db, job, label, run_id, initial):
+    trash = {r.name: r.endpoint for r in trash_routes(main.connect).routes}
+    pdf = {
+        r.name: r.endpoint for r in extraction_routes(main.connect, main.save).routes
+    }
+    request = SimpleNamespace(state=SimpleNamespace(actor="test"))
+
+    def draft(link=None):
+        return db.execute(
+            """INSERT INTO extractions(job_id,actor,original,working,revision,run_id)
+            VALUES(%s,'test','[]','[]',2,%s) RETURNING id""",
+            (job, link),
+        ).fetchone()["id"]
+
+    confirmed = draft(run_id)
+    pending = draft()
+    db.execute("INSERT INTO extraction_pages VALUES(%s,1,%s)", (pending, b"preview"))
+    db.execute(
+        "INSERT INTO extraction_edits VALUES(%s,2,'test',now(),'test','[]')", (pending,)
+    )
+    db.execute(
+        "INSERT INTO item_labels(extraction_id,page_no,row_no,version,item,actor) VALUES(%s,1,1,1,'TEST','test')",
+        (pending,),
+    )
+    before = pdf["detail"](pending)
+    saved = main.detail(run_id)
+    expect_error(409, trash["delete_draft"], confirmed, request, 2)
+    expect_error(409, trash["delete_draft"], pending, request, 1)
+    trash["delete_draft"](pending, request, 2)
+    expect_error(404, pdf["image"], pending, 1)
+    expect_error(404, pdf["detail"], pending)
+    assert [x["id"] for x in pdf["versions"](job)] == [confirmed]
+    trash["delete_job"](job, request)
+    assert main.list_jobs()["dashboard"] == initial
+    assert not any(r["job_id"] == job for r in main.list_runs())
+    assert not pdf["versions"](job)
+    assert [t["kind"] for t in trash["trash"]() if t["label"] == label] == ["job"]
+    expect_error(404, main.detail, run_id)
+    expect_error(404, main.lookup_order, run_id, main.PurchaseOrder(po="A"))
+    expect_error(404, main.rerun, run_id, main.Rerun(note="test"), request)
+    expect_error(
+        404,
+        main.review,
+        run_id,
+        1,
+        2,
+        main.Review(note="test", decision="CONFIRM"),
+        request,
+    )
+    expect_error(409, main.create_job, Job(label=label.lower()))
+    expect_error(409, trash["restore_draft"], pending, request)
+    trash["restore_job"](job, request)
+    assert main.detail(run_id) == saved
+    assert [t["kind"] for t in trash["trash"]() if t["label"] == label] == ["draft"]
+    trash["restore_draft"](pending, request)
+    expect_error(409, trash["restore_draft"], pending, request)
+    assert pdf["detail"](pending) == before
+    assert pdf["image"](pending, 1).body == b"preview"
+    assert (
+        db.execute(
+            "SELECT item FROM item_labels WHERE extraction_id=%s", (pending,)
+        ).fetchone()["item"]
+        == "TEST"
+    )
+    assert (
+        db.execute(
+            "SELECT count(*) AS n FROM trash_events WHERE job_id=%s", (job,)
+        ).fetchone()["n"]
+        == 4
+    )
+
+
 def run():
     with (
         main.connect() as db,
@@ -126,10 +209,10 @@ def run():
                     SimpleNamespace(state=SimpleNamespace(actor="test")),
                 )
                 assert summary()["status"] == status
+        check_trash(db, job_id, label, saved["id"], initial)
+        assert summary()["status"] == "REVIEW"
     assert main.list_jobs()["dashboard"] == initial
-    print(
-        "PASS: draft, duplicate, edit, combined/separate upload, review, latest totals, rollback"
-    )
+    print("PASS: jobs, uploads, review, trash, access guards, restore, audit, rollback")
 
 
 if __name__ == "__main__":

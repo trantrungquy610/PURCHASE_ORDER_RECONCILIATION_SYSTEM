@@ -60,6 +60,20 @@ Dùng sheet_no và row_no trên kết quả để review. Đó là địa chỉ 
 
 Mỗi edit có kind (invoice hoặc packing), sheet, row và values là các trường đổi dưới dạng chuỗi. Với conversion cần sheet, row, side (d365 hoặc packing), unit, target, factor dạng chuỗi dương hoặc null khi gỡ và group mặc định false. Phải tách thay khóa hoặc đơn vị khỏi lần xác nhận hệ số. Run con lưu liên kết cha trong manifest.revision. Khi yêu cầu ghi bị ngắt, tải lại danh sách trước khi gửi lại để tránh tạo phiên bản trùng.
 
+## Thùng rác
+
+Các thao tác sau yêu cầu phiên đăng nhập, trả 200 khi thành công. Đường dẫn tương đối với /api.
+
+| Phương thức và đường dẫn | Kết quả |
+|---|---|
+| GET /trash | Danh sách mới nhất trước, gồm kind (job hoặc draft), id, label, deleted_at và revision |
+| DELETE /jobs/{job_id} | Ẩn bộ, toàn bộ bản OCR và các lần chạy. Mã bộ vẫn được giữ |
+| POST /jobs/{job_id}/restore | Hiện lại bộ và dữ liệu từng hoạt động trước khi xóa |
+| DELETE /extractions/{identifier}?revision=… | Đưa bản nháp vào thùng rác theo revision hiện tại |
+| POST /extractions/{identifier}/restore | Khôi phục bản nháp khi bộ đang hoạt động |
+
+Các lệnh ghi trả id và job_id. Không có lệnh xóa vĩnh viễn. Khi bộ bị ẩn, thùng rác chỉ hiển thị bộ. Bản nháp đã xóa riêng xuất hiện lại trong thùng rác sau khi khôi phục bộ. Truy cập chi tiết đã ẩn trả 404. Xóa bản đã xác nhận, dùng revision cũ, thao tác lặp hoặc khôi phục bản nháp khi bộ đang bị ẩn trả 409.
+
 ## Xử lý lỗi
 
 | HTTP | Hướng xử lý |

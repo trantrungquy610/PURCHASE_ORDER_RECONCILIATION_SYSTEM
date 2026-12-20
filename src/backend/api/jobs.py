@@ -25,7 +25,9 @@ def write_job(db, body: Job, job_id: int | None = None):
         "SELECT 1 FROM jobs WHERE lower(label)=lower(%s) AND id<>%s",
         (body.label, job_id or 0),
     ).fetchone():
-        raise HTTPException(409, "Mã bộ đã tồn tại. Chọn bộ đó để thêm phiên bản.")
+        raise HTTPException(
+            409, "Mã bộ đã tồn tại. Kiểm tra danh sách bộ và thùng rác."
+        )
     values = (body.label, body.vendor, body.declared_pos)
     if job_id is None:
         return db.execute(
@@ -33,7 +35,7 @@ def write_job(db, body: Job, job_id: int | None = None):
             values,
         ).fetchone()
     saved = db.execute(
-        "UPDATE jobs SET label=%s,vendor=%s,declared_pos=%s WHERE id=%s RETURNING id",
+        "UPDATE jobs SET label=%s,vendor=%s,declared_pos=%s WHERE id=%s AND deleted_at IS NULL RETURNING id",
         (*values, job_id),
     ).fetchone()
     if not saved:

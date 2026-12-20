@@ -34,6 +34,8 @@ Trong `src/backend`, extraction/excel.py đảm nhiệm cấu trúc nguồn, map
 erDiagram
     jobs ||--o{ runs : versions
     jobs ||--o{ extractions : drafts
+    jobs ||--o{ trash_events : lifecycle
+    extractions o|--o{ trash_events : draft_events
     extractions ||--|{ extraction_pages : previews
     extractions ||--o{ extraction_edits : corrections
     extractions ||--o{ item_labels : transcriptions
@@ -46,12 +48,14 @@ erDiagram
     results ||--o{ reviews : history
     jobs {
         bigint id PK
+        timestamptz deleted_at
         text label
         text vendor
         text_array declared_pos
     }
     extractions {
         bigint id PK
+        timestamptz deleted_at
         bigint job_id FK
         bigint run_id FK,UK
         jsonb original
@@ -60,6 +64,14 @@ erDiagram
         text actor
         text confirmed_by
         timestamptz confirmed_at
+    }
+    trash_events {
+        bigint id PK
+        bigint job_id FK
+        bigint extraction_id FK
+        text action
+        text actor
+        timestamptz created_at
     }
     extraction_pages {
         bigint extraction_id PK,FK
@@ -147,4 +159,5 @@ Nguồn chuẩn là [001 · phiên bản và kết quả](../migrations/001_exce
 - **Giao dịch.** Excel được đọc và so sánh trước khi ghi. PDF khóa bản nháp và kiểm tra revision trước khi đọc hai workbook. Preview chỉ trả kết quả. Confirm ghi run, nguồn, kết quả và liên kết bản nháp trong cùng giao dịch. Lỗi sẽ rollback lần nhập. Review là sự kiện nối thêm, sự kiện có ID lớn nhất quyết định trạng thái xác nhận.
 - **Chạy lại.** Khóa Job, kiểm tra run mới nhất, phục dựng dữ liệu từ snapshot và áp dụng chỉnh sửa. Run con giữ manifest.extraction_id nếu có, cùng manifest.revision.parent. Khóa ngoại extractions.run_id chỉ trỏ đến lần xác nhận ban đầu. Xem [hợp đồng API](API.md).
 - **Đánh giá.** Nhãn của từng ô có version riêng. Bản mới nhất có item null rút nhãn khỏi mẫu chấm. Các lần chạy cùng bản OCR hiển thị thước đo theo nhãn hiện tại. Chỉ so bản đọc gốc và nháp khởi tạo, độc lập với dữ liệu sửa sau đó.
+- **Thùng rác.** [005](../migrations/005_trash.sql) thêm deleted_at, nhật ký trash_events và hai view active_runs, active_extractions. API lọc bộ đã xóa trước khi tính Dashboard. Xóa bộ chỉ đổi cờ trên jobs. Cờ bản nháp độc lập và chỉ được đặt khi chưa có run_id. Ghi nhật ký và đổi trạng thái trong cùng giao dịch, khóa Job trước bản OCR. Khôi phục giữ nguyên ID, revision và lịch sử.
 - **Giới hạn.** Xử lý đồng bộ trong RAM cho mẫu Excel hiện tại. Chưa có hàng đợi hay chia sẻ bản danh mục giữa các run. Khi mở rộng cần kiểm soát truy cập và thời hạn lưu dữ liệu trước khi dùng chung.

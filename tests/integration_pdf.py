@@ -23,7 +23,7 @@ def run():
     ):
         api = {r.name: r.endpoint for r in routes(main.connect, main.save).routes}
         draft = db.execute(
-            "SELECT id FROM extractions WHERE run_id IS NULL ORDER BY id DESC LIMIT 1"
+            "SELECT id FROM active_extractions WHERE run_id IS NULL ORDER BY id DESC LIMIT 1"
         ).fetchone()
         if not draft:
             raise RuntimeError("Upload a PDF draft first")

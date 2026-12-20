@@ -13,6 +13,7 @@ from ..extraction.pdf import FIELDS, read_document
 from ..extraction.review import changes, draft, prepared
 from ..reconciliation.engine import reconcile
 from .labels import Label, labels, summary, write_label
+from .trash import lock_parent
 
 
 class Page(BaseModel):
@@ -37,8 +38,10 @@ def read_file(upload):
 
 
 def lock(db, identifier, revision):
+    lock_parent(db, identifier)
     record = db.execute(
-        "SELECT * FROM extractions WHERE id=%s FOR UPDATE", (identifier,)
+        "SELECT * FROM extractions WHERE id=%s AND deleted_at IS NULL FOR UPDATE",
+        (identifier,),
     ).fetchone()
     if not record:
         raise HTTPException(404, "Không tìm thấy bản OCR.")
@@ -54,14 +57,16 @@ def routes(connect, save):
     def versions(job: int):
         with connect() as db:
             return db.execute(
-                "SELECT id,created_at,revision,run_id FROM extractions WHERE job_id=%s ORDER BY id DESC",
+                "SELECT id,created_at,revision,run_id FROM active_extractions WHERE job_id=%s ORDER BY id DESC",
                 (job,),
             ).fetchall()
 
     @router.post("/jobs/{job}/extractions", status_code=201)
     def scan(job: int, first: UploadFile, second: UploadFile, request: Request):
         with connect() as db:
-            if not db.execute("SELECT 1 FROM jobs WHERE id=%s", (job,)).fetchone():
+            if not db.execute(
+                "SELECT 1 FROM jobs WHERE id=%s AND deleted_at IS NULL", (job,)
+            ).fetchone():
                 raise HTTPException(404, "Không tìm thấy bộ.")
         blobs = [read_file(first), read_file(second)]
         if blobs[0] == blobs[1]:
@@ -87,6 +92,11 @@ def routes(connect, save):
                 pages.append({**page, "file": i, "sha256": document["sha256"]})
             images.extend(previews)
         with connect() as db:
+            if not db.execute(
+                "SELECT 1 FROM jobs WHERE id=%s AND deleted_at IS NULL FOR UPDATE",
+                (job,),
+            ).fetchone():
+                raise HTTPException(404, "Không tìm thấy bộ.")
             record = db.execute(
                 """INSERT INTO extractions(job_id,actor,original,working)
               VALUES (%s,%s,%s,%s) RETURNING id""",
@@ -103,7 +113,7 @@ def routes(connect, save):
     def detail(identifier: int):
         with connect() as db:
             record = db.execute(
-                "SELECT * FROM extractions WHERE id=%s", (identifier,)
+                "SELECT * FROM active_extractions WHERE id=%s", (identifier,)
             ).fetchone()
             if not record:
                 raise HTTPException(404, "Không tìm thấy bản OCR.")
@@ -134,7 +144,8 @@ def routes(connect, save):
     def image(identifier: int, page: int):
         with connect() as db:
             row = db.execute(
-                "SELECT preview FROM extraction_pages WHERE extraction_id=%s AND page_no=%s",
+                """SELECT preview FROM extraction_pages p JOIN active_extractions e ON p.extraction_id=e.id
+                WHERE extraction_id=%s AND page_no=%s""",
                 (identifier, page),
             ).fetchone()
             if not row:
@@ -226,9 +237,6 @@ def routes(connect, save):
                         {k: r[k] for k in ("sheet", "row", "checks")} for r in results
                     ],
                 }
-            db.execute(
-                "SELECT id FROM jobs WHERE id=%s FOR UPDATE", (record["job_id"],)
-            )
             run = save(
                 db, record["job_id"], manifest, tables, candidates, results, warnings
             )
