@@ -12,6 +12,7 @@ Tài liệu theo số mục trong phần 7 của đề 02 nằm ở [docs/handov
 | 4 | [API](docs/handover/04-API.md) | Phiên, yêu cầu, phản hồi, lỗi và ví dụ JSON |
 | 5 | [Mapping](docs/handover/05-Mapping.md) | Từ cột Excel hoặc ô PDF đến trường chuẩn và nơi lưu |
 | 6 | [Matching](docs/handover/06-Matching.md) | Chọn Line, xử lý ngoại lệ, quy đổi, chạy lại và kiểm thử |
+| 7 | [Test Cases](docs/handover/07-Test-Cases.md) | Kịch bản, đầu vào, bước kiểm tra, kết quả và cách chạy lại |
 | 9 | [Kiến trúc](docs/handover/09-Architecture.md) | Triển khai, trách nhiệm từng module và sơ đồ trình tự |
 
 Đọc [checklist đề 02 và ca kiểm thử](docs/Nghiem%20thu.md) để phân biệt chức năng đã có và phần hỗ trợ giới hạn.
