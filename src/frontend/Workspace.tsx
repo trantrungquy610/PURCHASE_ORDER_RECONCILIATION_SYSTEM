@@ -6,6 +6,7 @@ import React, {
 } from "react";
 import { request } from "./Session";
 import { PdfReview } from "./PdfReview";
+import { Trash, type TrashEntry } from "./Trash";
 
 const states = {
   DRAFT: "Chưa đối chiếu",
@@ -26,7 +27,15 @@ type Job = {
   created_at: string;
 };
 type Data = { jobs: Job[]; dashboard: Record<string, number> };
-type Page = "home" | "list" | "new" | "detail" | "edit" | "results" | "pdf";
+type Page =
+  | "home"
+  | "list"
+  | "new"
+  | "detail"
+  | "edit"
+  | "results"
+  | "pdf"
+  | "trash";
 const date = (s: string) =>
   new Date(s).toLocaleString("vi-VN", {
     dateStyle: "short",
@@ -55,7 +64,12 @@ export function Workspace({
     [error, setError] = useState(""),
     [separate, setSeparate] = useState(false);
   const job = data?.jobs.find((j) => j.id === id);
+  const [trash, setTrash] = useState<TrashEntry[]>([]);
+  const [notice, setNotice] = useState("");
+  const [draftId, setDraftId] = useState<number>();
   function go(next: Page, target?: number) {
+    setNotice("");
+    setDraftId(undefined);
     setPage(next);
     setId(target);
     setError("");
@@ -75,6 +89,48 @@ export function Workspace({
   }
   async function refresh() {
     setData(await request("/jobs"));
+  }
+  async function showTrash(message = "") {
+    go("trash");
+    setNotice(message);
+    setTrash([]);
+    setTrash(await request("/trash"));
+    await refresh();
+  }
+  function removeJob() {
+    if (
+      !job ||
+      !window.confirm(
+        "Đưa bộ " +
+          job.label +
+          " vào thùng rác? Toàn bộ bản OCR, lần chạy và lịch sử sẽ được ẩn cho đến khi khôi phục.",
+      )
+    )
+      return;
+    void task(async () => {
+      await request("/jobs/" + job.id, { method: "DELETE" });
+      await showTrash("Đã chuyển bộ " + job.label + " vào thùng rác.");
+    });
+  }
+  function restore(item: TrashEntry) {
+    const isJob = item.kind === "job";
+    void task(async () => {
+      const result = await request(
+        (isJob ? "/jobs/" : "/extractions/") + item.id + "/restore",
+        { method: "POST" },
+      );
+      setTrash((old) =>
+        old.filter((t) => t.id !== item.id || t.kind !== item.kind),
+      );
+      await refresh();
+      go(isJob ? "detail" : "pdf", result.job_id);
+      if (!isJob) setDraftId(item.id);
+      setNotice(
+        "Đã khôi phục " +
+          (isJob ? "bộ " + item.label : "bản nháp OCR #" + item.id) +
+          ".",
+      );
+    });
   }
   useEffect(() => {
     void task(refresh);
@@ -148,10 +204,17 @@ export function Workspace({
         </button>
         <button
           disabled={busy}
-          aria-current={!home ? "page" : undefined}
+          aria-current={!home && page !== "trash" ? "page" : undefined}
           onClick={() => listJobs()}
         >
           Bộ chứng từ
+        </button>
+        <button
+          disabled={busy}
+          aria-current={page === "trash" ? "page" : undefined}
+          onClick={() => void task(() => showTrash())}
+        >
+          Thùng rác
         </button>
         {job && (
           <button disabled={busy} onClick={() => navigate("detail", job.id)}>
@@ -168,6 +231,19 @@ export function Workspace({
         renderResults(job.id)
       ) : (
         <main className="workspace">
+          {notice && (
+            <p role="status" className="suggest">
+              {notice}
+            </p>
+          )}
+          {page === "trash" && (
+            <Trash
+              items={trash}
+              busy={busy}
+              reload={() => void task(() => showTrash())}
+              restore={restore}
+            />
+          )}
           {error && <p role="alert">{error}</p>}
           {busy && <p role="status">Đang xử lý dữ liệu…</p>}
           {(home || list) && (
@@ -416,7 +492,18 @@ export function Workspace({
             </form>
           )}
           {page === "pdf" && job && (
-            <PdfReview job={job.id} done={() => go("results", job.id)} />
+            <PdfReview
+              job={job.id}
+              initialId={draftId}
+              trashed={(id) =>
+                void task(() =>
+                  showTrash(
+                    "Đã chuyển bản nháp OCR #" + id + " vào thùng rác.",
+                  ),
+                )
+              }
+              done={() => go("results", job.id)}
+            />
           )}
           {page === "detail" && job && (
             <>
@@ -428,6 +515,9 @@ export function Workspace({
                   onClick={() => go("edit", job.id)}
                 >
                   Sửa thông tin
+                </button>
+                <button className="danger" disabled={busy} onClick={removeJob}>
+                  Xóa bộ
                 </button>
                 {job.run_id && (
                   <button disabled={busy} onClick={() => go("results", job.id)}>

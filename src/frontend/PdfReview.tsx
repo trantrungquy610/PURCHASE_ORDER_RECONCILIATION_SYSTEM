@@ -81,7 +81,17 @@ function flagged(c: Cell | undefined, value: string) {
       (!!c.expanded && c.text !== c.expanded.text))
   );
 }
-export function PdfReview({ job, done }: { job: number; done: () => void }) {
+export function PdfReview({
+  job,
+  initialId,
+  trashed,
+  done,
+}: {
+  job: number;
+  initialId?: number;
+  trashed: (id: number) => void;
+  done: () => void;
+}) {
   const [versions, setVersions] = useState<Version[]>([]),
     [record, setRecord] = useState<Draft>();
   const [pages, setPages] = useState<Page[]>([]),
@@ -130,8 +140,31 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
     if (!keep) focusPage(0);
   }
   useEffect(() => {
-    void task("Đang tải bản OCR…", () => load());
+    void task("Đang tải bản OCR…", () => load(initialId));
   }, []);
+  function removeDraft() {
+    if (
+      !record ||
+      record.run_id ||
+      busy ||
+      dirty ||
+      !window.confirm(
+        "Đưa bản nháp OCR #" +
+          record.id +
+          " (v" +
+          record.revision +
+          ") vào thùng rác? Ảnh, nhãn và lịch sử sửa sẽ được giữ để khôi phục.",
+      )
+    )
+      return;
+    void task("Đang chuyển vào thùng rác…", async () => {
+      await request(
+        "/extractions/" + record.id + "?revision=" + record.revision,
+        { method: "DELETE" },
+      );
+      trashed(record.id);
+    });
+  }
   useEffect(() => {
     if (!dirty) return;
     const guard = (event: BeforeUnloadEvent) => {
@@ -315,6 +348,15 @@ export function PdfReview({ job, done }: { job: number; done: () => void }) {
                 </option>
               ))}
             </select>
+            {record && !record.run_id && !scan && (
+              <button
+                className="danger"
+                disabled={!!busy || dirty}
+                onClick={removeDraft}
+              >
+                Xóa bản nháp
+              </button>
+            )}
             <button
               className="quiet"
               disabled={!!busy || dirty}

@@ -2,6 +2,13 @@
 
 [[00 - Bat dau|Trang chính]] · [[Kien truc|Kiến trúc]] · [[Excel v2|Điều chỉnh và chạy lại]]
 
+## Xóa và khôi phục
+
+- **Xóa bản nháp** trong **Mở OCR và kiểm tra** chỉ tác động tới phiên bản đang chọn. Lưu các chỉnh sửa trước khi xóa. Xác nhận đúng số OCR và revision. Bản đã xác nhận đối chiếu không có nút xóa riêng.
+- **Xóa bộ** trên trang chi tiết chuyển cả bộ vào **Thùng rác**. Bộ biến mất khỏi Tổng quan, danh sách và kết quả đối chiếu. Mã bộ vẫn được giữ chỗ. Tệp gốc trên máy không thay đổi.
+- Trong **Thùng rác**, tìm theo mã bộ hoặc ID, lọc loại rồi bấm **Khôi phục**. Ứng dụng mở lại đúng bộ hoặc bản nháp đã chọn. Ảnh, lịch sử, nhãn và kết quả được giữ nguyên.
+- Nếu đã xóa riêng một bản nháp rồi mới xóa bộ, hãy khôi phục bộ trước. Bản nháp đó sẽ xuất hiện lại trong thùng rác để khôi phục riêng. Chức năng này không giải phóng dung lượng DB. Không có thao tác xóa vĩnh viễn.
+
 ## Demo trên máy hiện tại
 
 1. Mở [SPOX](http://127.0.0.1:8135). Dùng tài khoản admin và mật khẩu APP_PASSWORD trong file .env tại gốc repo. Không đưa mật khẩu vào video hoặc ghi chú.
