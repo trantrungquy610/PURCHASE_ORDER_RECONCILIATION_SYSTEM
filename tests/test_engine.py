@@ -75,6 +75,46 @@ class ReconciliationTests(unittest.TestCase):
         self.tables["d365"][0]["data"]["po"] = "B"
         self.assertEqual(self.result()["checks"]["po"], "NOT_FOUND")
 
+    def test_same_item_in_two_orders(self):
+        for kind in ("invoice", "packing", "d365"):
+            other = deepcopy(self.tables[kind][0])
+            other["row"] += 1
+            other["data"]["po"] = "B"
+            if kind == "d365":
+                other["data"]["line"] = "02"
+            self.tables[kind].append(other)
+        self.tables["d365"].reverse()
+        rows = reconcile(self.tables)[1]
+        self.assertEqual([r["selected"] for r in rows], ["01", "02"])
+        self.assertEqual([r["status"] for r in rows], ["MATCH", "MATCH"])
+        for row in rows:
+            evidence = row["evidence"]
+            self.assertEqual(
+                evidence["packing"][0]["data"]["po"], evidence["invoice"]["data"]["po"]
+            )
+
+    def test_ambiguous_packing_keeps_purchase_line(self):
+        other = deepcopy(self.tables["packing"][0])
+        other["row"] += 1
+        self.tables["packing"].append(other)
+        row = self.result()
+        self.assertEqual(len(row["evidence"]["packing"]), 2)
+        self.assertEqual(row["checks"]["packing"], "REVIEW")
+        self.assertNotIn("pl_qty", row["checks"])
+        self.assertEqual(row["selected"], "01")
+        self.assertEqual(row["status"], "REVIEW")
+
+    def test_status_priority_preserves_checks(self):
+        self.tables["ecus"].clear()
+        self.tables["invoice"][0]["data"].update(amount="1", mfg="")
+        self.tables["packing"][0]["data"]["unit"] = "BOX"
+        row = self.result()
+        self.assertEqual(row["status"], "NOT_FOUND")
+        self.assertEqual(row["checks"]["ecus"], "NOT_FOUND")
+        self.assertEqual(row["checks"]["arithmetic"], "MISMATCH")
+        self.assertEqual(row["checks"]["pl_unit"], "REVIEW")
+        self.assertEqual(row["checks"]["mfg"], "MISSING")
+
     def test_quantity_difference(self):
         self.tables["packing"][0]["data"]["qty"] = "5"
         self.assertEqual(self.result()["status"], "MISMATCH")
