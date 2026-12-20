@@ -15,19 +15,20 @@ from src.backend.api.extractions import ReviewDraft, routes
 from src.backend.api.labels import Label
 
 
-def run():
+def run(identifier=None):
     with (
         main.connect() as db,
         db.transaction(force_rollback=True),
         patch.object(main, "connect", lambda: nullcontext(db)),
     ):
         api = {r.name: r.endpoint for r in routes(main.connect, main.save).routes}
-        draft = db.execute(
-            "SELECT id FROM active_extractions WHERE run_id IS NULL ORDER BY id DESC LIMIT 1"
-        ).fetchone()
-        if not draft:
-            raise RuntimeError("Upload a PDF draft first")
-        identifier = draft["id"]
+        if identifier is None:
+            draft = db.execute(
+                "SELECT id FROM active_extractions WHERE run_id IS NULL ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            if not draft:
+                raise RuntimeError("Upload a PDF draft first")
+            identifier = draft["id"]
         initial = api["detail"](identifier)
         pages = deepcopy(initial["working"])
         pages[0]["rows"][0][3] += " TEST"
@@ -35,6 +36,7 @@ def run():
         empty = next(
             (e for e in initial["assessment"]["entries"] if not e["verified"]), None
         )
+        print("Label branch:", "RUN" if empty else "NOT RUN")
         if empty:
             # Exercise independent storage and withdrawal inside the rollback.
             payload = Label(
@@ -143,7 +145,10 @@ def run():
                 assert exc.status_code == 409
             else:
                 raise AssertionError("Stale run accepted")
+            print("PASS: rerun and stale run guard")
             break
+        else:
+            print("NOT RUN: no eligible suggestion for rerun")
     with main.connect() as db:
         assert db.execute(
             "SELECT run_id,revision FROM extractions WHERE id=%s", (identifier,)
