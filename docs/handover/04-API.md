@@ -55,13 +55,16 @@ Với XLSX chung, `documents` phải có Invoice và PL. Nếu tách, gửi hóa
 
 | Yêu cầu | Đầu vào | Thành công |
 |---|---|---|
+| `POST /trash/jobs/{job_id}/purge` | JSON `label` và `deleted_at` có múi giờ | 200, `id, job_id` |
 | `GET /trash` | Không có body | 200, mảng `kind, id, label, deleted_at, revision` |
 | `DELETE /jobs/{job_id}` | ID bộ | 200, `id, job_id` |
 | `POST /jobs/{job_id}/restore` | ID bộ | 200, `id, job_id` |
 | `DELETE /extractions/{identifier}` | Query bắt buộc `?revision=` kèm số hiện tại ≥ 0 | 200, `id, job_id` |
 | `POST /extractions/{identifier}/restore` | ID bản nháp | 200, `id, job_id` |
 
-Xóa mềm cả bộ làm ẩn các lần chạy và bản OCR. Chỉ được xóa riêng nháp chưa xác nhận. Nếu cả bộ đang trong thùng rác, khôi phục bộ trước. Nháp đã xóa riêng vẫn ở thùng rác sau đó. Không có endpoint xóa vĩnh viễn.
+Xóa mềm cả bộ làm ẩn các lần chạy và bản OCR. Chỉ được xóa riêng nháp chưa xác nhận. Nếu cả bộ đang trong thùng rác, khôi phục bộ trước. Nháp đã xóa riêng vẫn ở thùng rác sau đó.
+
+Xóa vĩnh viễn yêu cầu nhập lại mã bộ chính xác và gửi nguyên thời điểm xóa từ danh sách, gồm cả múi giờ và phần lẻ giây. Không chuyển qua Date của JavaScript vì có thể mất độ chính xác. Bộ đang hoạt động, sai mã hoặc đã chuyển lại vào thùng rác trả 409. Bộ không còn tồn tại trả 404. Xóa thành công sẽ mất cả nháp ẩn và lịch sử, không thể khôi phục.
 
 ## 2. Ví dụ hợp đồng yêu cầu và phản hồi
 

@@ -66,13 +66,14 @@ Các thao tác sau yêu cầu phiên đăng nhập, trả 200 khi thành công. 
 
 | Phương thức và đường dẫn | Kết quả |
 |---|---|
+| POST /trash/jobs/{job_id}/purge | Xóa vĩnh viễn một bộ trong thùng rác. Gửi JSON gồm label nhập lại chính xác và deleted_at lấy nguyên từ GET /trash. Sai mã hoặc trạng thái cũ trả 409, bộ không tồn tại trả 404. |
 | GET /trash | Danh sách mới nhất trước, gồm kind (job hoặc draft), id, label, deleted_at và revision |
 | DELETE /jobs/{job_id} | Ẩn bộ, toàn bộ bản OCR và các lần chạy. Mã bộ vẫn được giữ |
 | POST /jobs/{job_id}/restore | Hiện lại bộ và dữ liệu từng hoạt động trước khi xóa |
 | DELETE /extractions/{identifier}?revision=… | Đưa bản nháp vào thùng rác theo revision hiện tại |
 | POST /extractions/{identifier}/restore | Khôi phục bản nháp khi bộ đang hoạt động |
 
-Các lệnh ghi trả id và job_id. Không có lệnh xóa vĩnh viễn. Khi bộ bị ẩn, thùng rác chỉ hiển thị bộ. Bản nháp đã xóa riêng xuất hiện lại trong thùng rác sau khi khôi phục bộ. Truy cập chi tiết đã ẩn trả 404. Xóa bản đã xác nhận, dùng revision cũ, thao tác lặp hoặc khôi phục bản nháp khi bộ đang bị ẩn trả 409.
+Các lệnh ghi trả id và job_id. Khi bộ bị ẩn, thùng rác chỉ hiển thị bộ. Bản nháp đã xóa riêng xuất hiện lại trong thùng rác sau khi khôi phục bộ. Truy cập chi tiết đã ẩn trả 404. Xóa bản đã xác nhận, dùng revision cũ, thao tác lặp hoặc khôi phục bản nháp khi bộ đang bị ẩn trả 409.
 
 ## Xử lý lỗi
 

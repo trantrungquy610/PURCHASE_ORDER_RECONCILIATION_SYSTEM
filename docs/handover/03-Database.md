@@ -72,7 +72,9 @@ Các cột văn bản bắt buộc vẫn có thể chứa chuỗi rỗng nếu S
 | `item_labels` | PK `(extraction_id, page_no, row_no, version)`. Tọa độ và `version integer` dương. `item text?` là mã xác minh, NULL ghi nhận rút nhãn. `actor text`, `created_at`. Phiên bản nhãn độc lập với revision bản nháp. |
 | `trash_events` | `id` PK, `job_id` FK tới jobs, `extraction_id bigint?` FK tới extractions, NULL khi tác động cả bộ. `action text` là DELETE hoặc RESTORE, `actor text`, `created_at`. |
 
-Mỗi `extraction_id` ở các bảng con tham chiếu `extractions.id`. Xóa bộ chỉ thay đổi trạng thái bộ. Khôi phục bộ không tự khôi phục bản nháp đã xóa riêng.
+Mỗi `extraction_id` ở các bảng con tham chiếu `extractions.id`. Xóa mềm chỉ thay đổi trạng thái bộ. Khôi phục bộ không tự khôi phục bản nháp đã xóa riêng.
+
+Xóa vĩnh viễn sử dụng khóa hàng trên jobs và các khóa ngoại hiện có. Trong một giao dịch, hàm `purge` xóa nhật ký thùng rác của bộ, dữ liệu con của OCR rồi các bản trích xuất, review và kết quả, dòng chứng từ và bảng tham chiếu theo lần chạy, cuối cùng là runs và jobs. Không giữ nhật ký riêng sau khi xóa vĩnh viễn.
 
 ## 3. View và chỉ mục
 

@@ -67,6 +67,14 @@ Kiểm tra mã thoát và từng nhánh trong log. Nếu có `Label branch: NOT 
 3. Với PDF 265205, tải hai PDF, chạy OCR cục bộ rồi thực hiện TC-PDF-007 và TC-REVIEW-007. Đợt này dừng ở xem trước trên web. Bước xác nhận và chạy lại được kiểm tra trong giao dịch ở phần 3.
 4. Để hoàn tất TC-OCR-009, thực hiện [quy trình gán nhãn](../PDF%20OCR.md). Đọc từng ô trước khi xem gợi ý, ghi nhận ô không đọc được, báo số ô xác minh trên tổng số ô. Tính tỷ lệ đúng toàn mã và tỷ lệ lỗi ký tự (CER) trên các ô đã xác minh, tách Invoice và PL.
 
+## Kiểm thử bổ sung sau đợt bàn giao
+
+TC-TRASH-003 nằm ngoài thống kê 66 ca phía trên. Chạy lại bước 2 với web đã cập nhật, sau đó dùng một bộ thử trên DB riêng để kiểm tra giao diện.
+
+| Mã ca | Thao tác | Kỳ vọng | Kết quả |
+|---|---|---|---|
+| TC-TRASH-003 | Đưa bộ vào thùng rác. Hủy, nhập sai mã, thử xóa bộ đang hoạt động và gửi thời điểm xóa cũ. Sau đó xác nhận đúng mã và thời điểm. | Hủy giữ bộ, yêu cầu sai trả 409. Xóa đúng loại bỏ cả OCR và lịch sử. Khôi phục trả 404. Có thể tạo lại mã. Bộ khác vẫn khôi phục được. | PASS trên PostgreSQL tạm và Chrome. [Kiểm thử tích hợp](../../tests/integration_jobs.py) kiểm tra dữ liệu và các lỗi API. |
+
 ## Danh sách ca kiểm thử
 
 Bản Excel riêng sử dụng chín cột của sheet Test Full Flow. Tra theo mã TC trong Test Script #, lọc Results và xem Notes để tìm bằng chứng. Tested By ghi công cụ thực thi. Khi chạy lại, ghi ngày, người kiểm tra và kết quả mới. Nếu FAIL, ghi bước lỗi, kỳ vọng và thực tế đã ẩn định danh. Không đưa chứng từ, ảnh hoặc bản xuất Excel vào Git.

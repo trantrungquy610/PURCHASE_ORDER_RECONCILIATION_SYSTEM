@@ -7,7 +7,9 @@
 - **Xóa bản nháp** trong **Mở OCR và kiểm tra** chỉ tác động tới phiên bản đang chọn. Lưu các chỉnh sửa trước khi xóa. Xác nhận đúng số OCR và revision. Bản đã xác nhận đối chiếu không có nút xóa riêng.
 - **Xóa bộ** trên trang chi tiết chuyển cả bộ vào **Thùng rác**. Bộ biến mất khỏi Tổng quan, danh sách và kết quả đối chiếu. Mã bộ vẫn được giữ chỗ. Tệp gốc trên máy không thay đổi.
 - Trong **Thùng rác**, tìm theo mã bộ hoặc ID, lọc loại rồi bấm **Khôi phục**. Ứng dụng mở lại đúng bộ hoặc bản nháp đã chọn. Ảnh, lịch sử, nhãn và kết quả được giữ nguyên.
-- Nếu đã xóa riêng một bản nháp rồi mới xóa bộ, hãy khôi phục bộ trước. Bản nháp đó sẽ xuất hiện lại trong thùng rác để khôi phục riêng. Chức năng này không giải phóng dung lượng DB. Không có thao tác xóa vĩnh viễn.
+- Nếu đã xóa riêng một bản nháp rồi mới xóa bộ, hãy khôi phục bộ trước. Bản nháp đó sẽ xuất hiện lại trong thùng rác để khôi phục riêng.
+- **Xóa vĩnh viễn** chỉ có trên dòng bộ chứng từ trong **Thùng rác**. Kiểm tra ID, nhập chính xác mã bộ (phân biệt chữ hoa và chữ thường), rồi chọn **Xác nhận xóa vĩnh viễn**. Bấm **Hủy** hoặc Esc để thoát. Nếu trạng thái đã thay đổi, chọn **Làm mới** và kiểm tra lại bộ.
+- Sau khi xóa vĩnh viễn, mã bộ có thể dùng lại. Không thể khôi phục các lần chạy, kết quả, lịch sử, ảnh, nhãn và bản OCR của bộ, kể cả nháp đã xóa riêng. Tệp nguồn trên máy và các bản sao lưu ngoài ứng dụng vẫn còn.
 
 ## Demo trên máy hiện tại
 

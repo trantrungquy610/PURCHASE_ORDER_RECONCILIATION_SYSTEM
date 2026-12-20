@@ -53,7 +53,7 @@ Các đường dẫn trong bảng dưới tính từ [src/backend](../../src/bac
 | `api/jobs.py` | Kiểm tra mã bộ, lưu thông tin và cộng chỉ số Dashboard | `write_job, dashboard` |
 | `api/extractions.py` | Điều phối quét, khóa nháp, sửa, xem trước và xác nhận | `scan, edit, preview, confirm` |
 | `api/labels.py` | Ghi phiên bản nhãn độc lập, tổng hợp điểm | `write_label, assessment, summary` |
-| `api/trash.py` | Xóa mềm, phục hồi và ghi sự kiện | `entries, move` |
+| `api/trash.py` | Xóa mềm, phục hồi, ghi sự kiện và xóa vĩnh viễn | `entries, move, purge` |
 | `extraction/excel.py` | Đọc hai chế độ, nhận diện tiêu đề, chuẩn hóa và ghi vị trí | `identify, extract` |
 | `extraction/pdf.py` | Phân loại trang, tìm lưới, nhận dạng và đọc lại ô | `classify, grid, read_document` |
 | `extraction/review.py` | Khởi tạo nháp, so thay đổi và đưa về cấu trúc dòng chung | `draft, changes, prepared` |
@@ -158,7 +158,8 @@ sequenceDiagram
 
 - **Đã xem** là quyết định của con người. `job_summary` dựa vào quyết định gần nhất để đếm dòng chờ ở lần chạy mới nhất. Trạng thái kỹ thuật của dòng vẫn giữ nguyên.
 - **Chạy lại** lưu `manifest.revision.parent` để nối các lần. Thay D365 hoặc ECUS cần nhập bộ tệp mới. Revision nháp và ID run là hai định danh khác nhau.
-- **Xóa mềm** khóa bộ trước bản OCR. API ghi `deleted_at` và `trash_events` trong cùng giao dịch. Khi khôi phục bộ, nháp đã xóa riêng vẫn chờ trong thùng rác. Không có API xóa vĩnh viễn.
+- **Xóa mềm** khóa bộ trước bản OCR. API ghi `deleted_at` và `trash_events` trong cùng giao dịch. Khi khôi phục bộ, nháp đã xóa riêng vẫn chờ trong thùng rác.
+- **Xóa vĩnh viễn** khóa bộ và kiểm tra mã cùng thời điểm xóa. Các bản ghi con và bộ được xóa trong cùng giao dịch. Nếu có lỗi, PostgreSQL hoàn tác toàn bộ.
 
 ## 6. Vận hành và giới hạn
 
