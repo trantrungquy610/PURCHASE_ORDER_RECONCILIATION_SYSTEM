@@ -112,6 +112,17 @@ export function Workspace({
       await showTrash("Đã chuyển bộ " + job.label + " vào thùng rác.");
     });
   }
+  function purge(item: TrashEntry, label: string) {
+    if (item.kind !== "job" || label !== item.label || busy) return;
+    void task(async () => {
+      await request("/trash/jobs/" + item.id + "/purge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label, deleted_at: item.deleted_at }),
+      });
+      await showTrash("Đã xóa vĩnh viễn bộ " + item.label + ".");
+    });
+  }
   function restore(item: TrashEntry) {
     const isJob = item.kind === "job";
     void task(async () => {
@@ -242,6 +253,7 @@ export function Workspace({
               busy={busy}
               reload={() => void task(() => showTrash())}
               restore={restore}
+              purge={purge}
             />
           )}
           {error && <p role="alert">{error}</p>}

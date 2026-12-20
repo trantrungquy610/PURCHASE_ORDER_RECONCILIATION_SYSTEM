@@ -204,6 +204,29 @@ section,
 .trashEntry span {
   color: #536579;
 }
+.purge {
+  width: min(460px, 92vw);
+  padding: 24px;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.purge::backdrop {
+  background: rgb(12 30 42 / 55%);
+}
+.purge input {
+  display: block;
+  width: 100%;
+  margin: 10px 0 20px;
+}
+.purge .bar {
+  justify-content: flex-end;
+}
+.purge .danger:enabled {
+  background: #a22c23;
+  color: white;
+}
 .kpis {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
