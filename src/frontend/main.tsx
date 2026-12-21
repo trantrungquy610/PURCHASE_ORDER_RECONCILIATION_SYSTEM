@@ -6,6 +6,7 @@ import { Editor } from "./Editor";
 import { Mapping, type MappingData } from "./Mapping";
 import { PdfSummary, type Summary } from "./PdfSummary";
 import { Session, request } from "./Session";
+import { packingReferences } from "./packingReferences";
 
 type Run = { id: number; job_id: number; label: string; vendor: string };
 export type Source = {
@@ -173,6 +174,11 @@ function App({ jobId }: { jobId: number }) {
     });
   }
   const rows = report?.rows ?? [];
+  const pl = current?.evidence.packing[0];
+  const references =
+    current?.checks.independent_pl === "REVIEW" && pl && report
+      ? packingReferences(pl, report.manifest)
+      : [];
   function rerun(body: object) {
     if (!current || !report) return;
     void task(async () => {
@@ -445,12 +451,36 @@ function App({ jobId }: { jobId: number }) {
               )}
               {error && <p role="alert">{error}</p>}
               <div className="checks">
-                {Object.entries(current.checks).map(([k, v]) => (
-                  <span key={k} className={v}>
-                    {names[k] ?? k} · {labels[v]}
-                  </span>
-                ))}
+                {Object.entries(current.checks)
+                  .filter(([k]) => k !== "independent_pl" || !references.length)
+                  .map(([k, v]) => (
+                    <span key={k} className={v}>
+                      {names[k] ?? k} · {labels[v]}
+                    </span>
+                  ))}
               </div>
+              {pl && references.length > 0 && (
+                <div className="plReferences REVIEW">
+                  <strong>Kiểm tra nguồn dữ liệu PL · Cần xem</strong>
+                  <p>
+                    Nếu PL lấy dữ liệu từ Invoice, hai bên có thể khớp dù chưa
+                    được kiểm chứng độc lập. Hãy kiểm tra công thức gốc trên
+                    sheet {pl.file_sheet ?? pl.sheet} của Packing List.
+                  </p>
+                  <ul>
+                    {references.map(({ key, field, cell, formula, source }) => (
+                      <li key={key}>
+                        <b>{field}</b>
+                        <span>
+                          <code>PL {cell}</code>
+                          {source ? " lấy từ " : " có công thức "}
+                          <code>{source ?? formula}</code>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="scroll">
                 <table>
                   <thead>

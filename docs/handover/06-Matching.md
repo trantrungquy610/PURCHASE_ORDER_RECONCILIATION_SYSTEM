@@ -117,8 +117,12 @@ Với ba phép so số D365, nếu điều kiện có MISSING thì trả MISSING
 | Hai sheet có cùng PO và Line | Giữ nguồn, kiểm tra xung đột. Xem `test_same_key_two_sheets`. |
 | Khóa bị dùng lại hoặc nhiều Line | Không chọn tùy ý. Xem `test_ambiguous_or_reused`. |
 | Hai lượng bằng nhau, khác đơn vị | REVIEW cho lượng khi chưa xác minh. Xem `test_unknown_unit_and_currency`. |
-| PL tham chiếu sheet khác | `test_dependent_pl` kiểm tra cảnh báo độc lập. |
+| PL tham chiếu sheet khác | `test_dependent_pl` kiểm tra cảnh báo độc lập. [Kiểm thử giao diện về địa chỉ ô](../../tests/packingReferences.test.mjs) kiểm tra thứ tự cột, PL tách tệp và công thức phức tạp. |
 | Chỉnh mã hoặc quy đổi | `test_edit_preserves_source_and_drops_factor` và `test_quantity_and_price_inverse`. |
+
+Trong chi tiết dòng, **Kiểm tra nguồn dữ liệu PL · Cần xem** liệt kê từng trường theo thứ tự cột. Ví dụ minh họa, “Số lượng · PL AA8 lấy từ Invoice!Z7” nghĩa là ô AA8 của Packing List dùng số lượng ở ô Z7 trên sheet Invoice. Dù hai giá trị khớp, chúng có cùng nguồn. Hãy kiểm tra chứng từ đóng gói độc lập trước khi xác nhận. Khi công thức có phép tính hoặc nhiều ô, giao diện hiện nguyên công thức. Đây là công thức lúc nhập tệp, kể cả sau khi sửa giá trị và chạy lại.
+
+Chạy kiểm thử địa chỉ ô từ thư mục gốc với Node.js 22.20 bằng `node --experimental-strip-types --test tests/packingReferences.test.mjs`.
 
 Chạy từ gốc repo sau khi cài môi trường theo [README](../../README.md).
 

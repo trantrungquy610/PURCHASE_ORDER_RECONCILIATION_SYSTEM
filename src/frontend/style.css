@@ -551,6 +551,32 @@ aside {
 .checks {
   gap: 6px;
 }
+.plReferences {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.plReferences p {
+  margin: 6px 0 10px;
+  color: inherit;
+}
+.plReferences ul {
+  margin: 0;
+  padding: 0;
+}
+.plReferences li {
+  display: grid;
+  grid-template-columns: minmax(90px, 26%) minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid #ebd9ae;
+}
+.plReferences code {
+  color: #553408;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
 .editor {
   background: #f6fafb;
 }
