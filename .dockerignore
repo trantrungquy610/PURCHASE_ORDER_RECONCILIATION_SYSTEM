@@ -4,6 +4,7 @@
 !src/
 !src/frontend/
 !src/frontend/*.tsx
+!src/frontend/*.ts
 !src/frontend/*.html
 !src/frontend/*.css
 !src/backend/

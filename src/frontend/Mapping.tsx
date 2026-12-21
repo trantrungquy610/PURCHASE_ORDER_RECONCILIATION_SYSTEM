@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { request } from "./Session";
 import type { Source, Report, Row } from "./main";
+import { column } from "./packingReferences";
 
 type Sheet = {
   sheet: number;
@@ -25,15 +26,6 @@ const files = {
   d365: "D365",
   ecus: "ECUS",
 };
-function column(index: number) {
-  let name = "";
-  while (index > 0) {
-    index--;
-    name = String.fromCharCode(65 + (index % 26)) + name;
-    index = Math.floor(index / 26);
-  }
-  return name;
-}
 export function Mapping({
   report,
   open,

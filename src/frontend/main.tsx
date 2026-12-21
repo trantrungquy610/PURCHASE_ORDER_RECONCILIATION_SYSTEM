@@ -12,6 +12,7 @@ export type Source = {
   ocr?: Record<string, { box: number[] }>;
   page?: number;
   file?: number;
+  file_sheet?: number;
   sheet: number;
   row: number;
   data: Record<string, string>;
